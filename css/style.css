@@ -800,6 +800,10 @@ html[lang="zh-Hant"] .section-title {
   transition: border-color 0.22s ease, background-color 0.22s ease;
 }
 
+.editorial-plate + .editorial-plate {
+  margin-top: -1.65rem;
+}
+
 .plate-top {
   display: flex;
   flex-wrap: wrap;
