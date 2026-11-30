@@ -140,8 +140,8 @@
       spaceHold: null,
       tapBoostUntil: -1,
       hitstopUntil: 0,
-      nextAmbientAt: 22,
-      nextFishAt: 10 + Math.random() * 8,
+      nextAmbientAt: 34,
+      nextMarineAt: 10 + Math.random() * 7,
       particles: [],
       rings: [],
       creatures: [],
@@ -494,17 +494,24 @@
         });
         return;
       }
+      const scale = o.scale !== undefined ? o.scale : lerp(0.82, 1.15, layer / 3);
+      const mobileScale = hero.getState().W < 640 ? 0.80 : 1.0;
+      const speed = (o.speed || (140 + Math.random() * 26)) * mobileScale;
       state.creatures.push({
         kind,
         dir: d,
         x,
-        y: baseY + 6,
-        vx: 155 * d,
-        vy: -215,
+        y: baseY + 10,
+        vx: speed * d,
+        vy: -(o.launchVy || (192 + Math.random() * 28)) * Math.max(0.82, scale),
+        gravity: o.gravity || 295,
         layer,
         age: 0,
-        launched: true,
-        scale: lerp(0.82, 1.15, layer / 3)
+        delay: o.delay || 0,
+        launched: false,
+        followUps: o.followUps || 0,
+        phase: Math.random() * Math.PI * 2,
+        scale
       });
     }
 
@@ -529,6 +536,32 @@
           cruiseAlt: 15 + Math.random() * 9 + i * 2.5,
           glideEnd: 1.28 + Math.random() * 0.46,
           canTouchAndGo: i === 0 && Math.random() < 0.48
+        });
+      }
+      hero.ensureRunning();
+    }
+
+    function spawnAmbientDolphin(info) {
+      const mobile = info.W < 640;
+      const dir = Math.random() < 0.58 ? 1 : -1;
+      const isHighBreach = Math.random() < 0.35;
+      const baseLayer = isHighBreach ? 1 : (Math.random() < 0.55 ? 1 : 2);
+      const startX = dir === 1
+        ? info.W * (mobile ? (0.16 + Math.random() * 0.28) : (0.18 + Math.random() * 0.36))
+        : info.W * (mobile ? (0.56 + Math.random() * 0.28) : (0.46 + Math.random() * 0.36));
+      const isPair = !isHighBreach && Math.random() < 0.38;
+      const count = isPair ? 2 : 1;
+      for (let i = 0; i < count; i++) {
+        const dLayer = (i === 1 && Math.random() < 0.45) ? (baseLayer === 1 ? 2 : 1) : baseLayer;
+        const dx = startX - i * dir * (mobile ? 26 : 44) + (Math.random() - 0.5) * 12;
+        const dScale = lerp(0.84, 1.14, dLayer / 3) * (i === 0 ? 1.0 : 0.78);
+        spawnCreature(dx, dLayer, 'dolphin', dir, {
+          delay: i * 0.26,
+          scale: dScale,
+          speed: isHighBreach ? (108 + Math.random() * 20) : (144 + Math.random() * 22),
+          launchVy: isHighBreach ? (212 + Math.random() * 22) : (168 + Math.random() * 18),
+          gravity: isHighBreach ? 275 : 300,
+          followUps: (!isHighBreach && i === 0 && Math.random() < 0.62) ? 1 : 0
         });
       }
       hero.ensureRunning();
@@ -569,15 +602,16 @@
       state.auroraAlpha += (state.auroraTarget - state.auroraAlpha) * Math.min(1, dt * 1.15);
       if (state.dawnBloom > 0.002) state.dawnBloom = Math.max(0, state.dawnBloom - dt * 0.22);
 
-      // Subtle idle environmental tells: occasional Kuroshio flying fish & rare distant stone skip
+      // Subtle idle environmental tells: occasional Kuroshio flying fish & dolphins (independent of stone skipping)
       if (!state.stone && !state.drag && !state.spaceHold && info.isVisible) {
-        if (state.creatures.length === 0 && t > state.nextFishAt) {
-          state.nextFishAt = t + 36 + Math.random() * 26;
-          if (state.nextAmbientAt < t + 10) state.nextAmbientAt = t + 10 + Math.random() * 8;
-          spawnAmbientFlyingFish(info);
+        if (state.creatures.length === 0 && t > state.nextMarineAt) {
+          state.nextMarineAt = t + 32 + Math.random() * 24;
+          if (state.nextAmbientAt < t + 12) state.nextAmbientAt = t + 12 + Math.random() * 10;
+          if (Math.random() < 0.65) spawnAmbientFlyingFish(info);
+          else spawnAmbientDolphin(info);
         } else if (state.creatures.length === 0 && t > state.nextAmbientAt) {
-          state.nextAmbientAt = t + 28 + Math.random() * 14;
-          if (state.nextFishAt < t + 9) state.nextFishAt = t + 9 + Math.random() * 7;
+          state.nextAmbientAt = t + 48 + Math.random() * 22;
+          if (state.nextMarineAt < t + 10) state.nextMarineAt = t + 10 + Math.random() * 8;
           const sx = info.W * 0.14;
           launchStone(sx, hero.sampleWaveY(2, sx, t) - 20, Math.min(285, Math.max(195, info.W * 0.26)), -26, { layer: 2, isAmbient: true });
         }
@@ -704,14 +738,20 @@
             if (st.trail.length > (st.skips >= 4 ? 16 : 9)) st.trail.shift();
           }
 
-          if (st.x > info.W + 24 || st.x < -24) {
-            if (!st.isAmbient && !st.reachedGuishan && st.skips >= 4 && st.x > info.W + 24) {
-              st.reachedGuishan = true;
-              triggerGuishanPayoff(t, info);
-              refreshSkipHud();
+          if (st.x > info.W + 14 || st.x < -14) {
+            if (st.isAmbient) {
+              state.stone = null;
+            } else {
+              if (!st.reachedGuishan && st.skips >= 4 && st.x > info.W + 14) {
+                st.reachedGuishan = true;
+                triggerGuishanPayoff(t, info);
+                refreshSkipHud();
+              }
+              if (st.x > info.W + 14) st.x = -12;
+              else st.x = info.W + 12;
+              st.trail.length = 0;
+              state.perception.kalman = null;
             }
-            state.stone = null;
-            if (!st.isAmbient) state.skipHudHideAt = t + 7;
           }
         }
       }
@@ -807,15 +847,42 @@
           continue;
         }
 
+        // Dolphin: staggered breach, poised arc, emergence/re-entry ripples & optional rhythmic 2nd porpoise
+        if (c.delay > 0) {
+          c.delay -= dt;
+          c.y = hero.sampleWaveY(c.layer, c.x, t) + 12;
+          continue;
+        }
+        if (!c.launched) {
+          c.launched = true;
+          const wy0 = hero.sampleWaveY(c.layer, c.x, t);
+          c.y = wy0 + 8;
+          hero.addRipple(c.x, c.layer, 6.2 * c.scale);
+          spawnSplash(c.x, wy0, c.layer, 5, false, c.dir);
+        }
         c.age += dt;
-        c.vy += 360 * dt;
+        c.vy += (c.gravity || 295) * dt;
         c.x += c.vx * dt;
         c.y += c.vy * dt;
         const wy = hero.sampleWaveY(c.layer, c.x, t);
-        if ((c.age > 0.25 && c.y > wy + 18) || c.age > 1.65) {
-          if (c.age <= 1.65) {
-            hero.addRipple(c.x, c.layer, 6.0);
-            spawnSplash(c.x, wy, c.layer, 6, false, c.dir);
+        const offScreen = c.x < -60 || c.x > info.W + 60;
+        if ((c.age > 0.28 && c.y > wy + 18) || c.age > 2.2 || offScreen) {
+          if (!offScreen && c.age <= 2.2) {
+            hero.addRipple(c.x, c.layer, 6.8 * c.scale);
+            spawnSplash(c.x, wy, c.layer, 7, false, c.dir);
+            if (c.followUps > 0) {
+              const nextX = c.x + c.dir * (48 + Math.random() * 24);
+              if (nextX > 40 && nextX < info.W - 40) {
+                spawnCreature(nextX, c.layer, 'dolphin', c.dir, {
+                  delay: 0.42 + Math.random() * 0.18,
+                  scale: c.scale * 0.96,
+                  speed: Math.abs(c.vx) * 0.95,
+                  launchVy: 146 + Math.random() * 18,
+                  gravity: 305,
+                  followUps: c.followUps - 1
+                });
+              }
+            }
           }
           state.creatures.splice(i, 1);
         }
@@ -1235,20 +1302,45 @@
           : Math.atan2(c.vy, Math.max(40, Math.abs(c.vx)));
         ctx.rotate(pitch);
         if (c.kind === 'dolphin') {
-          ctx.fillStyle = mixRGB([26, 56, 78], [170, 206, 230], tv, 0.92);
+          const flukeFlex = Math.sin(c.age * 7.5 + (c.phase || 0)) * 2.2;
+          // Deep slate-indigo dorsal silhouette with curved falcate dorsal fin & flexing tail flukes
+          ctx.fillStyle = mixRGB([26, 56, 78], [164, 204, 232], tv, 0.94);
           ctx.beginPath();
-          ctx.moveTo(18, 0);
-          ctx.quadraticCurveTo(6, -8, -10, -4);
-          ctx.quadraticCurveTo(-18, -2, -24, -7);
-          ctx.lineTo(-20, 0);
-          ctx.lineTo(-24, 6);
-          ctx.quadraticCurveTo(-14, 3, -4, 4);
-          ctx.quadraticCurveTo(8, 5, 18, 0);
+          ctx.moveTo(20, -0.5);
+          ctx.quadraticCurveTo(15, -3.5, 9, -6.5);
+          ctx.quadraticCurveTo(2, -9.2, -5, -6.8);
+          ctx.quadraticCurveTo(-14, -4.4, -22, -2.0 + flukeFlex * 0.4);
+          ctx.lineTo(-27, -7.2 + flukeFlex);
+          ctx.quadraticCurveTo(-24, -1.5 + flukeFlex * 0.5, -22.5, 0.4 + flukeFlex * 0.5);
+          ctx.lineTo(-26.5, 6.2 + flukeFlex);
+          ctx.quadraticCurveTo(-18, 2.8 + flukeFlex * 0.3, -9, 3.8);
+          ctx.quadraticCurveTo(3, 5.2, 13.5, 2.2);
+          ctx.quadraticCurveTo(18, 1.2, 20, -0.5);
           ctx.closePath();
           ctx.fill();
+
+          // Curved falcate dorsal fin
           ctx.beginPath();
-          ctx.moveTo(-2, -6);
-          ctx.quadraticCurveTo(-6, -13, -9, -5);
+          ctx.moveTo(1.5, -7.4);
+          ctx.quadraticCurveTo(-3.2, -15.4, -7.2, -13.2);
+          ctx.quadraticCurveTo(-5.0, -9.5, -6.4, -6.2);
+          ctx.closePath();
+          ctx.fill();
+
+          // Subtle pectoral flipper
+          ctx.beginPath();
+          ctx.moveTo(6.5, 2.8);
+          ctx.quadraticCurveTo(2.0, 9.2, -2.2, 8.2);
+          ctx.quadraticCurveTo(0.8, 5.2, 1.6, 3.2);
+          ctx.closePath();
+          ctx.fill();
+
+          // Soft countershaded pale pearl-mist belly sheen
+          ctx.fillStyle = mixRGB([224, 234, 240], [218, 238, 250], tv, 0.56);
+          ctx.beginPath();
+          ctx.moveTo(15.5, 1.2);
+          ctx.quadraticCurveTo(4.0, 4.4, -8.5, 2.6);
+          ctx.quadraticCurveTo(1.5, 1.6, 15.5, 1.2);
           ctx.closePath();
           ctx.fill();
         } else {
@@ -1393,9 +1485,9 @@
         const dy = state.drag.curY - state.drag.startY;
         const dist = Math.hypot(dx, dy);
         if (dist < 14) return null;
-        // Direct 360-degree aim: drag left -> throw left, right -> right, down -> downward, up -> upward
-        const ux = dx / dist;
-        const uy = dy / dist;
+        // Slingshot 360-degree aim: pull back opposite to launch direction (pull left -> launch right, pull right -> launch left, pull up -> launch down, pull down -> launch up)
+        const ux = -dx / dist;
+        const uy = -dy / dist;
         const minSpd = mobile ? 175 : 220;
         const maxSpd = mobile ? Math.min(340, hs.W * 0.88) : Math.min(480, Math.max(360, hs.W * 0.40));
         const spd = Math.min(maxSpd, minSpd + (dist - 14) * (mobile ? 2.2 : 2.6));
@@ -1403,7 +1495,15 @@
         const vy = Math.max(-210, Math.min(240, uy * spd));
         const wave3Y = hero.sampleWaveY(3, state.drag.startX, hs.t);
         const launchY = Math.max(wave3Y - (mobile ? 38 : 48), Math.min(state.drag.startY, wave3Y - 16));
-        return { x: state.drag.startX, y: launchY, vx, vy };
+        const pullLen = Math.min(46, dist * 0.45);
+        return {
+          x: state.drag.startX,
+          y: launchY,
+          vx,
+          vy,
+          pullX: state.drag.startX - ux * pullLen,
+          pullY: launchY - uy * pullLen
+        };
       }
       if (state.spaceHold) {
         const held = Math.min(1.15, Math.max(0, hero.getNow() - state.spaceHold.t0));
@@ -1418,11 +1518,31 @@
       const { t, tv, W, H, horizonY } = info;
       const { ink, hi } = getPalette(tv);
 
-      // Stone-in-hand + physically exact 2.5D trajectory preview stopping at first water touch
+      // Stone-in-hand + slingshot pull-back cue + physically exact 2.5D trajectory preview stopping at first water touch
       const aim = computeCurrentAim(info);
       if (aim) {
         if (state.stone && state.stone.sinking) state.stone = null;
         const aimDir = aim.vx < 0 ? -1 : 1;
+
+        // Subtle tactile slingshot tension hair-line behind the stone
+        if (aim.pullX !== undefined) {
+          ctx.save();
+          const pullCol = aim.y > horizonY - 4 ? [246, 242, 232] : ink;
+          ctx.strokeStyle = `rgba(${pullCol[0]},${pullCol[1]},${pullCol[2]},0.36)`;
+          ctx.lineWidth = 1.0;
+          ctx.setLineDash([2.5, 3.5]);
+          ctx.beginPath();
+          ctx.moveTo(aim.x, aim.y);
+          ctx.lineTo(aim.pullX, aim.pullY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = `rgba(${pullCol[0]},${pullCol[1]},${pullCol[2]},0.48)`;
+          ctx.beginPath();
+          ctx.arc(aim.pullX, aim.pullY, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
         ctx.save();
         const aimAngle = Math.max(-0.38, Math.min(0.38, Math.atan2(aim.vy, Math.max(40, Math.abs(aim.vx))) * 0.48)) * aimDir;
         ctx.translate(aim.x, aim.y);
@@ -1454,6 +1574,8 @@
           const ds = depthScaleAt(sz);
           svh -= SKIP_G * dtStep;
           sx += svx * ds * dtStep;
+          if (sx > W + 14) sx = -12 + (sx - (W + 14));
+          else if (sx < -14) sx = W + 12 + (sx + 14);
           sz = Math.max(0, sz + svz * dtStep);
           sh += svh * dtStep;
           const newDs = depthScaleAt(sz);
