@@ -19,6 +19,7 @@
 
     const STORAGE_BEST = 'peteryux_skip_best';
     const STORAGE_GUISHAN = 'peteryux_guishan_reached';
+    const STORAGE_PLAYED = 'peteryux_skip_played';
 
     const readStore = (k, fb) => { try { const v = window.localStorage.getItem(k); return v === null ? fb : v; } catch (_) { return fb; } };
     const writeStore = (k, v) => { try { window.localStorage.setItem(k, String(v)); } catch (_) {} };
@@ -114,8 +115,10 @@
     /* ======================================================================
        2. SHARED STATE & ZERO-RESTING-COST HUD (display: none when closed)
        ====================================================================== */
+    const savedBest = Math.max(0, parseInt(readStore(STORAGE_BEST, '0'), 10) || 0);
     const state = {
-      bestSkips: Math.max(0, parseInt(readStore(STORAGE_BEST, '0'), 10) || 0),
+      bestSkips: savedBest,
+      hasPlayed: readStore(STORAGE_PLAYED, '0') === '1' || savedBest > 0,
       guishanReached: readStore(STORAGE_GUISHAN, '0') === '1',
       auroraTarget: 0,
       auroraAlpha: 0,
@@ -128,6 +131,9 @@
       mouseIn: false,
       guishanHoverStart: 0,
       guishanTellAlpha: 0,
+      pebbleHoverAlpha: 0,
+      waterHintUntil: -1,
+      waterHintMode: 'pull',
       guishanClicks: [],
       cliffClicks: [],
       themeClicks: [],
@@ -141,8 +147,8 @@
       spaceHold: null,
       tapBoostUntil: -1,
       hitstopUntil: 0,
-      nextAmbientAt: 34,
-      nextMarineAt: 10 + Math.random() * 7,
+      nextAmbientAt: 30,
+      nextMarineAt: 8 + Math.random() * 5,
       particles: [],
       rings: [],
       creatures: [],
@@ -604,17 +610,17 @@
       if (state.dawnBloom > 0.002) state.dawnBloom = Math.max(0, state.dawnBloom - dt * 0.22);
       if (state.blueTears > 0.002) state.blueTears = Math.max(0, state.blueTears - dt * 0.11);
 
-      // Subtle idle environmental tells: occasional Kuroshio flying fish & dolphins (independent of stone skipping)
+      // Subtle idle environmental tells: occasional Kuroshio flying fish (70%) & dolphins (30%)
       if (!state.stone && !state.drag && !state.spaceHold && info.isVisible) {
         if (state.creatures.length === 0 && t > state.nextMarineAt) {
-          state.nextMarineAt = t + 32 + Math.random() * 24;
+          state.nextMarineAt = t + 34 + Math.random() * 22;
           if (state.nextAmbientAt < t + 12) state.nextAmbientAt = t + 12 + Math.random() * 10;
-          if (Math.random() < 0.65) spawnAmbientFlyingFish(info);
+          if (Math.random() < 0.70) spawnAmbientFlyingFish(info);
           else spawnAmbientDolphin(info);
-        } else if (state.creatures.length === 0 && t > state.nextAmbientAt) {
-          state.nextAmbientAt = t + 48 + Math.random() * 22;
+        } else if (!state.hasPlayed && state.creatures.length === 0 && t > state.nextAmbientAt) {
+          state.nextAmbientAt = t + 36 + Math.random() * 18;
           if (state.nextMarineAt < t + 10) state.nextMarineAt = t + 10 + Math.random() * 8;
-          const sx = info.W * 0.14;
+          const sx = info.W * 0.22;
           launchStone(sx, hero.sampleWaveY(2, sx, t) - 20, Math.min(285, Math.max(195, info.W * 0.26)), -26, { layer: 2, isAmbient: true });
         }
       }
@@ -1537,12 +1543,85 @@
       return null;
     }
 
+    function getPebblePos(hs) {
+      const px = hs.W * 0.22;
+      const py = hero.sampleWaveY(3, px, hs.t) - 10;
+      return { x: px, y: py };
+    }
+
     function drawForegroundOverlays(ctx, info) {
-      const { t, tv, W, H, horizonY } = info;
+      const { t, dt, tv, W, H, horizonY } = info;
       const { ink, hi } = getPalette(tv);
 
       // Stone-in-hand + slingshot pull-back cue + physically exact 2.5D trajectory preview stopping at first water touch
       const aim = computeCurrentAim(info);
+      if (!aim && !reducedMotion && !state.hasPlayed && !(state.stone && !state.stone.isAmbient) && t > 2.2) {
+        // Diegetic Qixingtan shoreline pebble: quiet physical invitation that permanently retires after first drag-throw
+        const peb = getPebblePos(info);
+        const appear = Math.min(1, (t - 2.2) / 1.0);
+        const overPeb = state.mouseIn && Math.hypot(state.mouseX - peb.x, state.mouseY - peb.y) < 38;
+        const hintActive = t < state.waterHintUntil;
+        const tellTarget = (overPeb || hintActive) ? 1 : 0;
+        state.pebbleHoverAlpha += (tellTarget - state.pebbleHoverAlpha) * Math.min(1, (dt || 0.016) * 7.5);
+        const bob = Math.sin(t * 2.1) * 1.1;
+
+        ctx.save();
+        ctx.globalAlpha = appear;
+
+        // Slow meditative breathing water ring every 3.6s (gentle, never frantic)
+        const cycle = (t - 2.2) % 3.6;
+        if (cycle < 1.65) {
+          const p = cycle / 1.65;
+          const rx = lerp(6, 22, p);
+          const ra = Math.sin(p * Math.PI) * (0.28 + 0.22 * state.pebbleHoverAlpha);
+          ctx.strokeStyle = mixRGB([246, 242, 232], [186, 222, 244], tv, ra.toFixed(3));
+          ctx.lineWidth = 0.9;
+          ctx.beginPath();
+          ctx.ellipse(peb.x, peb.y + 4, rx, rx * 0.30, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // Curiosity-only slingshot pullback whisker + whisper (invisible at rest!)
+        if (state.pebbleHoverAlpha > 0.03) {
+          const ha = state.pebbleHoverAlpha;
+          const wCol = [246, 242, 232];
+          ctx.strokeStyle = `rgba(${wCol[0]},${wCol[1]},${wCol[2]},${(0.46 * ha).toFixed(3)})`;
+          ctx.lineWidth = 1.0;
+          ctx.setLineDash([2.5, 3.5]);
+          ctx.beginPath();
+          ctx.moveTo(peb.x - 8, peb.y + bob);
+          ctx.lineTo(peb.x - 32, peb.y + bob + 4);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = `rgba(${wCol[0]},${wCol[1]},${wCol[2]},${(0.56 * ha).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(peb.x - 32, peb.y + bob + 4, 2.0, 0, Math.PI * 2);
+          ctx.fill();
+
+          const isZh = core.getLang() === 'zh';
+          const label = state.waterHintMode === 'aim'
+            ? (isZh ? '向後拉可調方向與力道' : 'pull back to aim & skip')
+            : (isZh ? '向後拉打水漂' : 'pull back to skip');
+          ctx.font = '10px "IBM Plex Mono", "Noto Sans TC", ui-monospace, sans-serif';
+          ctx.fillStyle = `rgba(${wCol[0]},${wCol[1]},${wCol[2]},${(0.76 * ha).toFixed(3)})`;
+          ctx.fillText(label, Math.max(12, peb.x - 34), peb.y + bob - 13);
+        }
+
+        // Flat Qixingtan coastal pebble silhouette resting on the near swell
+        ctx.translate(peb.x, peb.y + bob);
+        ctx.rotate(-0.08 + Math.sin(t * 1.4) * 0.04);
+        ctx.fillStyle = mixRGB([22, 34, 46], [224, 236, 246], tv);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 6.4, 2.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = mixRGB([246, 242, 232], [24, 42, 60], tv, 0.85);
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        state.pebbleHoverAlpha = 0;
+      }
+
       if (aim) {
         if (state.stone && state.stone.sinking) state.stone = null;
         const aimDir = aim.vx < 0 ? -1 : 1;
@@ -1731,11 +1810,32 @@
       if (Math.hypot(dx, dy) > 14) state.drag.moved = true;
     }
 
+    function updateHeroCursor(e) {
+      if (reducedMotion || (e && e.pointerType === 'touch')) return;
+      if (state.drag) { stage.style.cursor = 'grabbing'; return; }
+      if (!state.mouseIn || !e) { stage.style.cursor = ''; return; }
+      const target = e.target;
+      if (target && target.closest && target.closest('a, button, .coast-hud, .hero-content')) {
+        stage.style.cursor = '';
+        return;
+      }
+      const r = hero.getRect();
+      const ry = (e.clientY - r.top) / Math.max(1, r.height);
+      if (state.guishanTellAlpha > 0.15) {
+        stage.style.cursor = 'pointer';
+      } else if (ry > 0.46) {
+        stage.style.cursor = 'grab';
+      } else {
+        stage.style.cursor = '';
+      }
+    }
+
     stage.addEventListener('pointermove', (e) => {
       const r = hero.getRect();
       state.mouseX = e.clientX - r.left;
       state.mouseY = e.clientY - r.top;
       state.mouseIn = e.pointerType !== 'touch';
+      updateHeroCursor(e);
     });
 
     // Track drag globally on window so pulling past hero edge never aborts your aim!
@@ -1743,22 +1843,26 @@
 
     stage.addEventListener('pointerleave', () => {
       state.mouseIn = false;
+      if (!state.drag) stage.style.cursor = '';
       clearLongPress();
     });
 
     window.addEventListener('pointercancel', () => {
       state.drag = null;
+      stage.style.cursor = '';
       clearLongPress();
     });
 
     window.addEventListener('blur', () => {
       state.drag = null;
       state.spaceHold = null;
+      stage.style.cursor = '';
       clearLongPress();
     });
 
     window.addEventListener('resize', () => {
       state.drag = null;
+      stage.style.cursor = '';
     }, { passive: true });
 
     stage.addEventListener('pointerdown', (e) => {
@@ -1814,10 +1918,15 @@
         return;
       }
 
-      // 4. Open waterline drag-flick OR 3-tap Qingshui shore launch (never blocks hero text selection!)
+      // 4. Open waterline slingshot drag OR resting pebble tap (never blocks hero text selection!)
       if (!reducedMotion && ry > 0.46 && !inHeroText) {
-        if (!isTouch) e.preventDefault();
-        state.drag = { startX: x, startY: y, curX: x, curY: y, moved: false };
+        if (!isTouch) {
+          e.preventDefault();
+          stage.style.cursor = 'grabbing';
+        }
+        const peb = getPebblePos({ ...hs, t });
+        const hitPebble = !state.hasPlayed && t > 2.2 && Math.hypot(x - peb.x, y - peb.y) < (isTouch ? 44 : 36);
+        state.drag = { startX: x, startY: y, curX: x, curY: y, moved: false, hitPebble };
         if (rx < (isTouch ? 0.42 : 0.32)) {
           state.cliffClicks.push(t);
           state.cliffClicks = state.cliffClicks.filter((ts) => t - ts < 3.0);
@@ -1827,6 +1936,7 @@
             haptic(10);
             launchStone(x, hero.sampleWaveY(3, x, t) - 20, Math.min(440, Math.max(240, hs.W * 0.48)), -38, { layer: 2.95 });
             state.drag = null;
+            stage.style.cursor = '';
           }
         }
       }
@@ -1835,12 +1945,33 @@
     window.addEventListener('pointerup', () => {
       clearLongPress();
       if (!state.drag) return;
+      const drag = state.drag;
       const hs = hero.getState();
-      const aim = computeCurrentAim({ ...hs, t: hero.getNow() });
+      const t = hero.getNow();
+      const aim = computeCurrentAim({ ...hs, t });
       state.drag = null;
+      stage.style.cursor = state.mouseIn ? 'grab' : '';
       if (aim) {
         haptic(10);
+        if (!state.hasPlayed) {
+          state.hasPlayed = true;
+          writeStore(STORAGE_PLAYED, '1');
+        }
+        state.waterHintUntil = -1;
         launchStone(aim.x, aim.y, aim.vx, aim.vy, { layer: 2.95 });
+      } else if (!state.hasPlayed && t > 2.2) {
+        if (drag.hitPebble) {
+          // Single tap on the resting pebble launches a friendly 3-skip toss and whispers how to aim
+          const peb = getPebblePos({ ...hs, t });
+          haptic(10);
+          state.waterHintMode = 'aim';
+          state.waterHintUntil = t + 3.2;
+          launchStone(peb.x, peb.y - 8, Math.min(355, Math.max(255, hs.W * 0.34)), -28, { layer: 2.95 });
+        } else {
+          // Single tap on open water gently flashes the pullback whisker on the resting pebble
+          state.waterHintMode = 'pull';
+          state.waterHintUntil = t + 2.8;
+        }
       }
     });
 
@@ -1998,6 +2129,21 @@
     if (footer && footer.canvas) {
       const boats = [];
       let lanternGrad = null;
+      let ambientBoatSpawned = false;
+
+      if (!reducedMotion && 'IntersectionObserver' in window) {
+        const boatIo = new IntersectionObserver((entries) => {
+          if (!entries[0].isIntersecting || ambientBoatSpawned) return;
+          ambientBoatSpawned = true;
+          boatIo.disconnect();
+          setTimeout(() => {
+            if (boats.length > 0) return;
+            boats.push({ x: -18, dir: 1, vx: 16, bob: 0, bobV: 0, scale: 0.96 });
+            footer.ensureRunning();
+          }, 850);
+        }, { threshold: 0.2 });
+        boatIo.observe(footer.canvas);
+      }
 
       footer.canvas.addEventListener('pointerdown', (e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
