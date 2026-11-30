@@ -45,7 +45,7 @@
           badge: 'Current',
           current: true,
           role: 'Tech Lead Manager · Android XR Perception',
-          detail: 'Working on Android XR on-device perception with teammates across the US and Europe, and leading a team in Taipei.',
+          detail: 'Working on Android XR on-device perception with teammates across the US and Europe, and leading a small team in Taipei.',
           period: 'Feb 2025 — Present'
         },
         {
@@ -140,7 +140,7 @@
           badge: '現職',
           current: true,
           role: 'Tech Lead Manager · Android XR Perception',
-          detail: '參與 Android XR 裝置端感知開發，在台北帶領團隊，並與美國、歐洲的同組夥伴跨區合作。',
+          detail: '參與 Android XR 裝置端感知開發，在台北帶領一個小團隊，並與美國、歐洲的同組夥伴跨區合作。',
           period: '2025.02 — 至今'
         },
         {
@@ -778,11 +778,13 @@
         const rp = ripples[i];
         const age = t - rp.t0;
         if (age < 0 || age > 3.6) continue;
+        const radius = rp._rad !== undefined ? rp._rad : age * 125;
+        const dr = Math.abs(x - rp.x) - radius;
+        if (dr > 192 || dr < -192) continue;
         const depthDiff = Math.abs(li - rp.layer);
-        const dist = Math.abs(x - rp.x);
-        const radius = age * 125;
-        const env = Math.exp(-Math.pow((dist - radius) / 64, 2)) * Math.exp(-age * 0.95) * Math.exp(-depthDiff * depthDiff * 0.45);
-        dy -= Math.cos((dist - radius) * 0.064) * env * rp.strength;
+        const timeEnv = rp._tenv !== undefined ? rp._tenv : Math.exp(-age * 0.95);
+        const env = Math.exp(-(dr * dr) * 0.00024414) * timeEnv * Math.exp(-depthDiff * depthDiff * 0.45);
+        dy -= Math.cos(dr * 0.064) * env * rp.strength;
       }
 
       // Depth-compressed scroll parallax (near waves lift slightly faster than distant swells)
@@ -798,51 +800,81 @@
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cachedSkyKey = '';
+      cachedGlowKey = '';
+      cachedMistKey = '';
+      cachedWaveKey = '';
+      cachedRidgeKey = '';
     }
 
-    function drawCoastRidge(pts, yBase, heightScale, px, tv, colPair, alpha, rimAlpha, shadeSlice) {
-      const mapped = pts.map(([u, v]) => [u * W + px, yBase - (0.81 - v) * heightScale]);
-      const minY = mapped.reduce((m, p) => Math.min(m, p[1]), yBase);
+    // Reusable typed buffers & cached gradients for zero-GC 60fps coastal rendering
+    let ridgeCap = 128;
+    let ridgeX = new Float32Array(ridgeCap);
+    let ridgeY = new Float32Array(ridgeCap);
+    const cachedRidgeGrads = [null, null, null];
+    const cachedShadeGrads = [null, null, null];
+    let cachedRidgeKey = '';
 
-      const grad = ctx.createLinearGradient(0, minY, 0, yBase + 6);
-      grad.addColorStop(0, mixRGB(colPair[0], colPair[1], tv, alpha.toFixed(3)));
-      grad.addColorStop(0.76, mixRGB(colPair[0], colPair[1], tv, (alpha * 0.62).toFixed(3)));
-      grad.addColorStop(1, mixRGB(PAL.skyWarm[0], PAL.skyWarm[1], tv, 0));
+    function drawCoastRidge(ridgeIdx, pts, yBase, heightScale, px, tv, colPair, alpha, rimAlpha, shadeSlice, rebuildGrads) {
+      const len = pts.length;
+      if (len > ridgeCap) {
+        ridgeCap = len + 32;
+        ridgeX = new Float32Array(ridgeCap);
+        ridgeY = new Float32Array(ridgeCap);
+      }
+      let minY = yBase;
+      for (let i = 0; i < len; i++) {
+        const pt = pts[i];
+        const rx = pt[0] * W + px;
+        const ry = yBase - (0.81 - pt[1]) * heightScale;
+        ridgeX[i] = rx;
+        ridgeY[i] = ry;
+        if (ry < minY) minY = ry;
+      }
+
+      if (rebuildGrads || !cachedRidgeGrads[ridgeIdx]) {
+        const grad = ctx.createLinearGradient(0, minY, 0, yBase + 6);
+        grad.addColorStop(0, mixRGB(colPair[0], colPair[1], tv, alpha.toFixed(3)));
+        grad.addColorStop(0.76, mixRGB(colPair[0], colPair[1], tv, (alpha * 0.62).toFixed(3)));
+        grad.addColorStop(1, mixRGB(PAL.skyWarm[0], PAL.skyWarm[1], tv, 0));
+        cachedRidgeGrads[ridgeIdx] = grad;
+      }
 
       ctx.beginPath();
-      ctx.moveTo(mapped[0][0], yBase + 12);
-      for (let i = 0; i < mapped.length; i++) ctx.lineTo(mapped[i][0], mapped[i][1]);
-      ctx.lineTo(mapped[mapped.length - 1][0], yBase + 12);
+      ctx.moveTo(ridgeX[0], yBase + 12);
+      for (let i = 0; i < len; i++) ctx.lineTo(ridgeX[i], ridgeY[i]);
+      ctx.lineTo(ridgeX[len - 1], yBase + 12);
       ctx.closePath();
-      ctx.fillStyle = grad;
+      ctx.fillStyle = cachedRidgeGrads[ridgeIdx];
       ctx.fill();
 
       // Woodblock chiaroscuro shaded cliff facet (sunlit vs shaded rock plane)
-      if (shadeSlice && mapped.length > shadeSlice[1]) {
+      if (shadeSlice && len > shadeSlice[1]) {
         ctx.save();
         ctx.clip();
-        const s0 = mapped[shadeSlice[0]];
-        const s1 = mapped[shadeSlice[1]];
-        const sg = ctx.createLinearGradient(0, s0[1], 0, yBase + 4);
-        sg.addColorStop(0, mixRGB(PAL.cliffDark[0], PAL.cliffDark[1], tv, (alpha * 0.55).toFixed(3)));
-        sg.addColorStop(1, mixRGB(PAL.cliffDark[0], PAL.cliffDark[1], tv, 0));
+        const s0i = shadeSlice[0];
+        const s1i = shadeSlice[1];
+        if (rebuildGrads || !cachedShadeGrads[ridgeIdx]) {
+          const sg = ctx.createLinearGradient(0, ridgeY[s0i], 0, yBase + 4);
+          sg.addColorStop(0, mixRGB(PAL.cliffDark[0], PAL.cliffDark[1], tv, (alpha * 0.55).toFixed(3)));
+          sg.addColorStop(1, mixRGB(PAL.cliffDark[0], PAL.cliffDark[1], tv, 0));
+          cachedShadeGrads[ridgeIdx] = sg;
+        }
         ctx.beginPath();
-        ctx.moveTo(s0[0], s0[1]);
-        for (let i = shadeSlice[0] + 1; i <= shadeSlice[1]; i++) ctx.lineTo(mapped[i][0], mapped[i][1]);
-        ctx.lineTo(s1[0] - 18, yBase + 8);
-        ctx.lineTo(s0[0] - 8, yBase + 8);
+        ctx.moveTo(ridgeX[s0i], ridgeY[s0i]);
+        for (let i = s0i + 1; i <= s1i; i++) ctx.lineTo(ridgeX[i], ridgeY[i]);
+        ctx.lineTo(ridgeX[s1i] - 18, yBase + 8);
+        ctx.lineTo(ridgeX[s0i] - 8, yBase + 8);
         ctx.closePath();
-        ctx.fillStyle = sg;
+        ctx.fillStyle = cachedShadeGrads[ridgeIdx];
         ctx.fill();
         ctx.restore();
       }
 
       if (rimAlpha > 0) {
         ctx.beginPath();
-        for (let i = 0; i < mapped.length; i++) {
-          if (i === 0) ctx.moveTo(mapped[i][0], mapped[i][1]);
-          else ctx.lineTo(mapped[i][0], mapped[i][1]);
-        }
+        ctx.moveTo(ridgeX[0], ridgeY[0]);
+        for (let i = 1; i < len; i++) ctx.lineTo(ridgeX[i], ridgeY[i]);
         ctx.strokeStyle = mixRGB(PAL.rimLight[0], PAL.rimLight[1], tv, rimAlpha.toFixed(3));
         ctx.lineWidth = 0.85;
         ctx.stroke();
@@ -855,6 +887,12 @@
     let stageRect = null;
     let cachedSky = null;
     let cachedSkyKey = '';
+    let cachedGlow = null;
+    let cachedGlowKey = '';
+    let cachedMist = null;
+    let cachedMistKey = '';
+    const cachedWaveGrads = [null, null, null, null];
+    let cachedWaveKey = '';
 
     // Reusable typed buffers for wave sampling (zero per-frame array GC churn)
     let ptsCap = 256;
@@ -887,10 +925,18 @@
       pointer.y += (pointer.ty - pointer.y) * 0.055;
 
       for (let i = ripples.length - 1; i >= 0; i--) {
-        if (t - ripples[i].t0 > 3.6) ripples.splice(i, 1);
+        const rp = ripples[i];
+        const age = t - rp.t0;
+        if (age > 3.6) {
+          ripples.splice(i, 1);
+        } else {
+          rp._rad = age * 125;
+          rp._tenv = Math.exp(-age * 0.95);
+        }
       }
 
       const tv = themeVal;
+      const tvQ = Math.round(tv * 255);
       const scrollY = window.scrollY || 0;
       const scale = W < 640 ? 0.68 : 1.0;
       const glowX = W * 0.80 + pointer.x * 5;
@@ -901,7 +947,7 @@
       if (heroHooks.beforeRender) heroHooks.beforeRender(frameInfo);
 
       // 1. Atmospheric Coastal Sky (cached gradient rebuilt only when W/H/tv changes)
-      const skyKey = `${W}|${H}|${Math.round(tv * 255)}`;
+      const skyKey = `${W}|${H}|${tvQ}`;
       if (skyKey !== cachedSkyKey) {
         cachedSkyKey = skyKey;
         const sky = ctx.createLinearGradient(0, 0, 0, H);
@@ -916,36 +962,49 @@
       ctx.fillStyle = cachedSky;
       ctx.fillRect(0, 0, W, H);
 
-      // Subtle horizon glow centered softly behind Guishan Island
+      // Subtle horizon glow centered softly behind Guishan Island (cached)
       const glowR = Math.min(W * 0.42, 420);
-      const hGlow = ctx.createRadialGradient(glowX, horizonY - 22, 8, glowX, horizonY - 22, glowR);
-      if (tv < 0.5) {
-        const dv = 1 - tv * 2;
-        hGlow.addColorStop(0.0, `rgba(248, 236, 210, ${(0.52 * dv).toFixed(3)})`);
-        hGlow.addColorStop(0.45, `rgba(236, 218, 186, ${(0.18 * dv).toFixed(3)})`);
-        hGlow.addColorStop(1.0, 'rgba(236, 218, 186, 0)');
-      } else {
-        const nv = (tv - 0.5) * 2;
-        hGlow.addColorStop(0.0, `rgba(148, 192, 224, ${(0.20 * nv).toFixed(3)})`);
-        hGlow.addColorStop(0.45, `rgba(74, 118, 152, ${(0.08 * nv).toFixed(3)})`);
-        hGlow.addColorStop(1.0, 'rgba(74, 118, 152, 0)');
+      const glowKey = `${Math.round(glowX)}|${Math.round(horizonY)}|${Math.round(glowR)}|${tvQ}`;
+      if (glowKey !== cachedGlowKey) {
+        cachedGlowKey = glowKey;
+        const hGlow = ctx.createRadialGradient(glowX, horizonY - 22, 8, glowX, horizonY - 22, glowR);
+        if (tv < 0.5) {
+          const dv = 1 - tv * 2;
+          hGlow.addColorStop(0.0, `rgba(248, 236, 210, ${(0.52 * dv).toFixed(3)})`);
+          hGlow.addColorStop(0.45, `rgba(236, 218, 186, ${(0.18 * dv).toFixed(3)})`);
+          hGlow.addColorStop(1.0, 'rgba(236, 218, 186, 0)');
+        } else {
+          const nv = (tv - 0.5) * 2;
+          hGlow.addColorStop(0.0, `rgba(148, 192, 224, ${(0.20 * nv).toFixed(3)})`);
+          hGlow.addColorStop(0.45, `rgba(74, 118, 152, ${(0.08 * nv).toFixed(3)})`);
+          hGlow.addColorStop(1.0, 'rgba(74, 118, 152, 0)');
+        }
+        cachedGlow = hGlow;
       }
-      ctx.fillStyle = hGlow;
+      ctx.fillStyle = cachedGlow;
       ctx.fillRect(0, 0, W, H);
 
       if (heroHooks.afterSky) heroHooks.afterSky(ctx, frameInfo);
 
-      // 2. Sculpted Taiwan East Coast Landforms
-      drawCoastRidge(QINGSHUI_FAR, horizonY, ridgeH, pointer.x * 5, tv, PAL.cliffFar, lerp(0.32, 0.52, tv), 0, null);
-      drawCoastRidge(QINGSHUI_NEAR, horizonY + 3, ridgeH * 0.86, pointer.x * 9.5, tv, PAL.cliffMid, lerp(0.56, 0.72, tv), lerp(0.28, 0.30, tv), [8, 22]);
-      drawCoastRidge(GUISHAN, horizonY + 3, ridgeH * 0.96, pointer.x * 7.2, tv, PAL.island, lerp(0.62, 0.76, tv), lerp(0.36, 0.42, tv), [10, 26]);
+      // 2. Sculpted Taiwan East Coast Landforms (Qingshui Cliffs + Guishan Island)
+      const ridgeKey = `${W}|${Math.round(horizonY)}|${ridgeH}|${tvQ}`;
+      const rebuildRidges = ridgeKey !== cachedRidgeKey;
+      if (rebuildRidges) cachedRidgeKey = ridgeKey;
+      drawCoastRidge(0, QINGSHUI_FAR, horizonY, ridgeH, pointer.x * 5, tv, PAL.cliffFar, lerp(0.32, 0.52, tv), 0, null, rebuildRidges);
+      drawCoastRidge(1, QINGSHUI_NEAR, horizonY + 3, ridgeH * 0.86, pointer.x * 9.5, tv, PAL.cliffMid, lerp(0.56, 0.72, tv), lerp(0.28, 0.30, tv), [8, 22], rebuildRidges);
+      drawCoastRidge(2, GUISHAN, horizonY + 3, ridgeH * 0.96, pointer.x * 7.2, tv, PAL.island, lerp(0.62, 0.76, tv), lerp(0.36, 0.42, tv), [10, 26], rebuildRidges);
 
-      // Subtle atmospheric sea-mist veil hugging the coastline base
-      const mist = ctx.createLinearGradient(0, horizonY - 24, 0, horizonY + 14);
-      mist.addColorStop(0, mixRGB(PAL.skyWarm[0], PAL.skyWarm[1], tv, 0));
-      mist.addColorStop(0.55, mixRGB(PAL.skyWarm[0], PAL.skyWarm[1], tv, lerp(0.58, 0.24, tv)));
-      mist.addColorStop(1, mixRGB(PAL.skyWarm[0], PAL.skyWarm[1], tv, 0));
-      ctx.fillStyle = mist;
+      // Subtle atmospheric sea-mist veil hugging the coastline base (cached)
+      const mistKey = `${Math.round(horizonY)}|${tvQ}`;
+      if (mistKey !== cachedMistKey) {
+        cachedMistKey = mistKey;
+        const mist = ctx.createLinearGradient(0, horizonY - 24, 0, horizonY + 14);
+        mist.addColorStop(0, mixRGB(PAL.skyWarm[0], PAL.skyWarm[1], tv, 0));
+        mist.addColorStop(0.55, mixRGB(PAL.skyWarm[0], PAL.skyWarm[1], tv, lerp(0.58, 0.24, tv)));
+        mist.addColorStop(1, mixRGB(PAL.skyWarm[0], PAL.skyWarm[1], tv, 0));
+        cachedMist = mist;
+      }
+      ctx.fillStyle = cachedMist;
       ctx.fillRect(0, horizonY - 24, W, 38);
 
       if (heroHooks.afterCoast) heroHooks.afterCoast(ctx, frameInfo);
@@ -958,6 +1017,10 @@
         ptsX = new Float32Array(ptsCap);
         ptsY = new Float32Array(ptsCap);
       }
+
+      const waveKey = `${H}|${scale}|${Math.round(Math.min(34, scrollY * 0.14))}|${tvQ}`;
+      const rebuildWaves = waveKey !== cachedWaveKey;
+      if (rebuildWaves) cachedWaveKey = waveKey;
 
       for (let li = 0; li < LAYERS.length; li++) {
         const layer = LAYERS[li];
@@ -981,10 +1044,13 @@
           ctx.fillStyle = mixRGB(PAL.paper[0], PAL.paper[1], tv);
           ctx.fill();
         } else {
-          const wg = ctx.createLinearGradient(0, baseY - layer.amp * scale * 1.2, 0, Math.min(H, baseY + 120 * scale));
-          wg.addColorStop(0, mixRGB(PAL.wavesTop[li][0], PAL.wavesTop[li][1], tv));
-          wg.addColorStop(1, mixRGB(PAL.wavesBot[li][0], PAL.wavesBot[li][1], tv));
-          ctx.fillStyle = wg;
+          if (rebuildWaves || !cachedWaveGrads[li]) {
+            const wg = ctx.createLinearGradient(0, baseY - layer.amp * scale * 1.2, 0, Math.min(H, baseY + 120 * scale));
+            wg.addColorStop(0, mixRGB(PAL.wavesTop[li][0], PAL.wavesTop[li][1], tv));
+            wg.addColorStop(1, mixRGB(PAL.wavesBot[li][0], PAL.wavesBot[li][1], tv));
+            cachedWaveGrads[li] = wg;
+          }
+          ctx.fillStyle = cachedWaveGrads[li];
           ctx.fill();
         }
 
@@ -1122,6 +1188,7 @@
     });
 
     stage.addEventListener('pointerenter', refreshStageRect, { passive: true });
+    window.addEventListener('scroll', () => { stageRect = null; }, { passive: true });
 
     stage.addEventListener('pointermove', (e) => {
       const rect = stageRect || refreshStageRect();
@@ -1267,6 +1334,8 @@
     let fCap = 200;
     let fPtsX = new Float32Array(fCap);
     let fPtsY = new Float32Array(fCap);
+    const cachedFooterGrads = [null, null, null];
+    let cachedFooterKey = '';
 
     function refreshFooterRect() {
       footerRect = canvas.getBoundingClientRect();
@@ -1288,6 +1357,7 @@
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      cachedFooterKey = '';
     }
 
     function render(nowMs) {
@@ -1317,6 +1387,10 @@
         fPtsY = new Float32Array(fCap);
       }
 
+      const fKey = `${H}|${Math.round(themeVal * 255)}`;
+      const rebuildFooterGrads = fKey !== cachedFooterKey;
+      if (rebuildFooterGrads) cachedFooterKey = fKey;
+
       for (let i = 0; i < WAVES.length; i++) {
         const l = WAVES[i];
         let n = 0;
@@ -1325,16 +1399,19 @@
           fPtsY[n] = sampleFooterWaveY(i, x, t);
           n += 1;
         }
-        const g = ctx.createLinearGradient(0, H * l.y - l.amp, 0, H);
-        g.addColorStop(0, mixRGB(l.top[0], l.top[1], themeVal));
-        g.addColorStop(1, mixRGB(l.bot[0], l.bot[1], themeVal));
+        if (rebuildFooterGrads || !cachedFooterGrads[i]) {
+          const g = ctx.createLinearGradient(0, H * l.y - l.amp, 0, H);
+          g.addColorStop(0, mixRGB(l.top[0], l.top[1], themeVal));
+          g.addColorStop(1, mixRGB(l.bot[0], l.bot[1], themeVal));
+          cachedFooterGrads[i] = g;
+        }
 
         ctx.beginPath();
         ctx.moveTo(fPtsX[0], H + 2);
         for (let j = 0; j < n; j++) ctx.lineTo(fPtsX[j], fPtsY[j]);
         ctx.lineTo(fPtsX[n - 1], H + 2);
         ctx.closePath();
-        ctx.fillStyle = g;
+        ctx.fillStyle = cachedFooterGrads[i];
         ctx.fill();
 
         ctx.beginPath();

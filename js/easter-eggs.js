@@ -120,6 +120,7 @@
       auroraTarget: 0,
       auroraAlpha: 0,
       dawnBloom: 0,
+      blueTears: 0,
       guishanRingT: -10,
 
       mouseX: -1,
@@ -588,7 +589,7 @@
       state.guishanRingT = t;
       Audio.guishanChord();
       spawnBirds(hs.W, hs.horizonY);
-      if (hs.tv > 0.4) state.auroraTarget = 1;
+      if (hs.tv > 0.4) state.blueTears = 1;
       else state.dawnBloom = 1;
     }
 
@@ -601,6 +602,7 @@
 
       state.auroraAlpha += (state.auroraTarget - state.auroraAlpha) * Math.min(1, dt * 1.15);
       if (state.dawnBloom > 0.002) state.dawnBloom = Math.max(0, state.dawnBloom - dt * 0.22);
+      if (state.blueTears > 0.002) state.blueTears = Math.max(0, state.blueTears - dt * 0.11);
 
       // Subtle idle environmental tells: occasional Kuroshio flying fish & dolphins (independent of stone skipping)
       if (!state.stone && !state.drag && !state.spaceHold && info.isVisible) {
@@ -710,8 +712,12 @@
                   Audio.skipPlink(st.skips, timed);
                   state.skipHudHideAt = t + 12;
 
-                  if (st.skips === 4) spawnCreature(st.x + 52 * dir, st.layer, 'fish', dir);
-                  if (st.skips === 6) spawnCreature(st.x + 36 * dir, st.layer, 'dolphin', dir);
+                  const wrapSpawnX = (rawX) => {
+                    const wrapped = ((rawX % info.W) + info.W) % info.W;
+                    return Math.max(36, Math.min(info.W - 36, wrapped));
+                  };
+                  if (st.skips === 4) spawnCreature(wrapSpawnX(st.x + 52 * dir), st.layer, 'fish', dir);
+                  if (st.skips === 6) spawnCreature(wrapSpawnX(st.x + 36 * dir), st.layer, 'dolphin', dir);
                   if (!st.reachedGuishan && (st.skips >= 7 || (st.vx > 0 && st.x >= info.W * 0.735 && st.skips >= 4))) {
                     st.reachedGuishan = true;
                     triggerGuishanPayoff(t, info);
@@ -747,8 +753,9 @@
                 triggerGuishanPayoff(t, info);
                 refreshSkipHud();
               }
-              if (st.x > info.W + 14) st.x = -12;
-              else st.x = info.W + 12;
+              const span = info.W + 26;
+              if (st.x > info.W + 14) st.x -= span;
+              else st.x += span;
               st.trail.length = 0;
               state.perception.kalman = null;
             }
@@ -1149,8 +1156,24 @@
       const { t, tv, W, H } = info;
       const { ink, hi } = getPalette(tv);
 
-      // Aurora shimmering reflection on Dark ocean waves (batched!)
+      // Aurora or Taiwan bioluminescent Blue Tears (藍眼淚) shimmering on Dark ocean waves (batched!)
       const aa = state.auroraAlpha * Math.max(0, (tv - 0.15) / 0.85);
+      const bt = state.blueTears * Math.max(0, (tv - 0.15) / 0.85);
+      if (bt > 0.02 && li < 4) {
+        ctx.strokeStyle = `rgba(92, 198, 242, ${(bt * (0.42 - li * 0.05)).toFixed(3)})`;
+        ctx.lineWidth = 1.2 + li * 0.25;
+        ctx.beginPath();
+        for (let i = 2; i < ptsLen - 2; i += 2) {
+          const x = ptsX[i];
+          const pulse = 0.5 + 0.5 * Math.sin(x * 0.055 - t * (1.8 + li * 0.35) + li * 2.1);
+          if (pulse < 0.52) continue;
+          const len = 5 + (pulse - 0.52) * 26;
+          const y = ptsY[i] + 1.8 + li * 0.8;
+          ctx.moveTo(x - len * 0.5, y);
+          ctx.lineTo(x + len * 0.5, y);
+        }
+        ctx.stroke();
+      }
       if (aa > 0.02 && li < 4) {
         ctx.strokeStyle = `rgba(116, 198, 192, ${(aa * (0.24 - li * 0.035)).toFixed(3)})`;
         ctx.lineWidth = 0.9 + li * 0.12;
@@ -2039,15 +2062,19 @@
           ctx.stroke();
 
           if (!isDark) {
+            // Daytime Taiwan East Coast fishing boat (南方澳／花東漁船 — raised bow, wheelhouse cabin, fishing mast)
             ctx.fillStyle = '#f4f1ea';
             ctx.strokeStyle = '#1b4a68';
             ctx.lineWidth = 1.0;
             ctx.beginPath();
-            ctx.moveTo(-14, -1); ctx.lineTo(14, -1); ctx.lineTo(9, 4); ctx.lineTo(-10, 4);
+            ctx.moveTo(-15, -1); ctx.lineTo(16, -2.5); ctx.lineTo(10, 4); ctx.lineTo(-11, 4);
             ctx.closePath(); ctx.fill(); ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(-6, -1); ctx.lineTo(0, -13); ctx.lineTo(7, -1);
-            ctx.closePath(); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#245270';
+            ctx.fillRect(-5, -6, 7, 5);
+            ctx.strokeRect(-5, -6, 7, 5);
+            ctx.fillStyle = '#f4f1ea';
+            ctx.fillRect(-3.5, -4.6, 2.2, 2.0);
+            ctx.beginPath(); ctx.moveTo(4, -2); ctx.lineTo(4, -12.5); ctx.stroke();
           } else {
             ctx.fillStyle = '#162738';
             ctx.strokeStyle = '#8cc0e0';
@@ -2067,9 +2094,9 @@
           if (state.guishanReached) {
             ctx.fillStyle = isDark ? '#d8b97e' : '#b6452c';
             ctx.beginPath();
-            ctx.moveTo(isDark ? 4 : 0, isDark ? -12 : -13);
-            ctx.lineTo(isDark ? -4 : -7, isDark ? -10 : -11);
-            ctx.lineTo(isDark ? 4 : 0, isDark ? -8 : -9);
+            ctx.moveTo(4, -12.5);
+            ctx.lineTo(-4, -10.5);
+            ctx.lineTo(4, -8.5);
             ctx.closePath();
             ctx.fill();
           }
