@@ -326,19 +326,70 @@
     /* ======================================================================
        5. STONE SKIPPING GAMEPLAY & MARINE CAMEOS (Runs in beforeRender!)
        ====================================================================== */
+    const SKIP_G = 420;
+    const depthScaleAt = (z) => lerp(0.56, 1.0, Math.max(0, Math.min(3, z)) / 3);
+
+    function sampleCalmY(z, hs) {
+      const cz = Math.max(0, Math.min(3, z));
+      const i0 = Math.floor(cz);
+      const i1 = Math.min(3, i0 + 1);
+      const f = cz - i0;
+      const l0 = hero.LAYERS[i0];
+      const l1 = hero.LAYERS[i1];
+      const sc = hs.scale;
+      const sy = hs.scrollY || 0;
+      const y0 = hs.H - l0.bottomOff * sc - Math.min(34, sy * l0.scrollK * 0.14);
+      const y1 = hs.H - l1.bottomOff * sc - Math.min(34, sy * l1.scrollK * 0.14);
+      return lerp(y0, y1, f);
+    }
+
+    function sampleSurfaceY(z, x, t) {
+      const cz = Math.max(0, Math.min(3, z));
+      const i0 = Math.floor(cz);
+      const i1 = Math.min(3, i0 + 1);
+      const f = cz - i0;
+      if (f < 0.001) return hero.sampleWaveY(i0, x, t);
+      return lerp(hero.sampleWaveY(i0, x, t), hero.sampleWaveY(i1, x, t), f);
+    }
+
+    function sampleSurfaceSlope(z, x, t) {
+      const cz = Math.max(0, Math.min(3, z));
+      const i0 = Math.floor(cz);
+      const i1 = Math.min(3, i0 + 1);
+      const f = cz - i0;
+      if (f < 0.001) return hero.sampleWaveSlope(i0, x, t);
+      return lerp(hero.sampleWaveSlope(i0, x, t), hero.sampleWaveSlope(i1, x, t), f);
+    }
+
     function launchStone(x, y, vx, vy, opts) {
       if (reducedMotion) return;
       const o = opts || {};
+      const hs = hero.getState();
+      const z0 = o.layer !== undefined ? Math.max(0, Math.min(3, o.layer)) : 2.95;
+      const ds0 = depthScaleAt(z0);
+      const clampedVx = Math.max(-480, Math.min(480, vx));
+      const clampedVy = Math.max(-210, Math.min(240, vy));
+      const absVx = Math.abs(clampedVx);
+      const calmY0 = sampleCalmY(z0, hs);
+      const h0 = Math.max(4, (calmY0 - y) / ds0);
+      const vz0 = o.isAmbient ? -0.18 : -(Math.max(120, absVx) / Math.max(400, hs.W * 0.34));
       state.stone = {
         x, y,
-        vx: Math.max(145, Math.min(480, vx)),
-        vy: Math.max(-180, Math.min(60, vy)),
-        layer: o.layer !== undefined ? o.layer : 3,
+        z: z0,
+        h: h0,
+        vx: clampedVx,
+        vy: clampedVy,
+        vh: -clampedVy / ds0,
+        vz: vz0,
+        spin: 1.0,
+        layer: Math.max(0, Math.min(3, Math.round(z0))),
         skips: 0,
         rot: 0,
         trail: [],
         sinking: false,
         sinkDepth: 0,
+        sinkY0: y,
+        sinkVx: 0,
         isAmbient: Boolean(o.isAmbient),
         reachedGuishan: false,
         lastSkipAt: -10
@@ -355,13 +406,14 @@
       hero.ensureRunning();
     }
 
-    function spawnSplash(x, y, layer, count, isPerfect) {
+    function spawnSplash(x, y, layer, count, isPerfect, dir) {
+      const d = dir === -1 ? -1 : 1;
       for (let i = 0; i < count; i++) {
         const ang = -Math.PI * (0.14 + Math.random() * 0.72);
         const spd = (isPerfect ? 95 : 65) + Math.random() * (isPerfect ? 120 : 75);
         state.particles.push({
           x, y,
-          vx: Math.cos(ang) * spd + 36,
+          vx: Math.cos(ang) * spd + 36 * d,
           vy: Math.sin(ang) * spd,
           r: (isPerfect ? 1.8 : 1.3) + Math.random() * 1.3,
           life: 0,
@@ -389,17 +441,19 @@
       }
     }
 
-    function spawnCreature(x, layer, kind) {
+    function spawnCreature(x, layer, kind, dir) {
+      const d = dir === -1 ? -1 : 1;
       const baseY = hero.sampleWaveY(layer, x, hero.getNow());
       state.creatures.push({
         kind,
+        dir: d,
         x,
         y: baseY + 6,
-        vx: kind === 'fish' ? 210 : 150,
-        vy: kind === 'fish' ? -150 : -195,
+        vx: (kind === 'fish' ? 195 : 155) * d,
+        vy: kind === 'fish' ? -185 : -215,
         layer,
         age: 0,
-        scale: lerp(0.58, 1.0, layer / 3)
+        scale: lerp(0.82, 1.15, layer / 3)
       });
     }
 
@@ -442,7 +496,7 @@
       if (!state.stone && !state.drag && !state.spaceHold && info.isVisible && t > state.nextAmbientAt) {
         state.nextAmbientAt = t + 24 + Math.random() * 10;
         const sx = info.W * 0.14;
-        launchStone(sx, hero.sampleWaveY(2, sx, t) - 24, Math.min(270, info.W * 0.24), -48, { layer: 2, isAmbient: true });
+        launchStone(sx, hero.sampleWaveY(2, sx, t) - 20, Math.min(285, Math.max(195, info.W * 0.26)), -26, { layer: 2, isAmbient: true });
       }
 
       if (state.skipHudVisible && !state.stone && !state.drag && !state.spaceHold && t > state.skipHudHideAt) {
@@ -460,76 +514,114 @@
       const st = state.stone;
       if (st) {
         if (st.sinking) {
-          st.sinkDepth += dt * 36;
-          st.x += st.vx * dt * 0.18;
+          st.sinkVx *= Math.exp(-4.8 * dt);
+          st.x += st.sinkVx * dt;
+          st.sinkDepth += (26 + Math.min(20, st.sinkDepth * 0.45)) * dt;
+          st.y = st.sinkY0 + st.sinkDepth;
+          st.rot += 2.2 * dt;
           if (st.sinkDepth > 34) {
             state.stone = null;
             if (!st.isAmbient) state.skipHudHideAt = t + 7;
           }
         } else {
-          st.vy += 480 * dt;
-          st.x += st.vx * dt;
-          st.y += st.vy * dt;
-          st.rot += st.vx * 0.015 * dt;
-          st.trail.push([st.x, st.y]);
-          if (st.trail.length > (st.skips >= 4 ? 16 : 9)) st.trail.shift();
+          const mobileScale = info.W < 640 ? 0.68 : 1.0;
+          const subSteps = dt > 0.02 ? 2 : 1;
+          const hdt = dt / subSteps;
 
-          const surfaceY = hero.sampleWaveY(st.layer, st.x, t);
-          if (st.y >= surfaceY && st.vy > 0 && t - st.lastSkipAt > 0.07) {
-            st.y = surfaceY;
-            const slope = hero.sampleWaveSlope(st.layer, st.x, t);
-            const timed = !st.isAmbient && t <= state.tapBoostUntil;
-            const shallowEnough = st.vy / Math.max(90, Math.abs(st.vx)) < 0.92 && st.vx > 115;
-            const ambientLimit = st.isAmbient && st.skips >= 2;
+          for (let sub = 0; sub < subSteps && !st.sinking; sub++) {
+            const ds = depthScaleAt(st.z);
+            const prevY = st.y;
+            st.vh -= SKIP_G * hdt;
+            st.x += st.vx * ds * hdt;
+            st.z = Math.max(0, st.z + st.vz * hdt);
+            st.h += st.vh * hdt;
+            st.rot += st.vx * 0.018 * st.spin * hdt;
 
-            if (!ambientLimit && (timed || shallowEnough)) {
-              st.lastSkipAt = t;
-              st.skips += 1;
-              if (timed) {
-                state.tapBoostUntil = -1;
-                state.hitstopUntil = t + 0.020;
-              }
-              if (!st.isAmbient && st.skips > 1 && st.skips % 2 === 0 && st.layer > 0) st.layer -= 1;
+            const newDs = depthScaleAt(st.z);
+            const calmY = sampleCalmY(st.z, info);
+            const surfaceY = sampleSurfaceY(st.z, st.x, t);
+            st.y = calmY - st.h * newDs;
+            st.vy = (st.y - prevY) / Math.max(0.001, hdt);
+            st.layer = Math.max(0, Math.min(3, Math.round(st.z)));
 
-              st.vy = timed
-                ? -Math.max(155, Math.min(215, Math.abs(st.vy) * 0.94))
-                : -Math.max(112, Math.min(175, Math.abs(st.vy) * (0.78 - slope * 0.16)));
-              st.vx *= timed ? 0.96 : (st.isAmbient ? 0.72 : 0.85);
+            if (st.y >= surfaceY && st.vh < 0 && t - st.lastSkipAt > 0.045) {
+              st.y = surfaceY;
+              st.h = (calmY - surfaceY) / newDs;
+              const dir = st.vx < 0 ? -1 : 1;
+              const absVx = Math.abs(st.vx);
+              const dirSlope = sampleSurfaceSlope(st.z, st.x, t) * dir;
+              const vhIn = -st.vh;
+              const relAngle = Math.atan2(vhIn, Math.max(20, absVx)) - Math.atan(dirSlope) * 0.65;
+              const timed = !st.isAmbient && t <= state.tapBoostUntil;
+              const maxAngle = timed ? 0.78 : 0.68;
+              const minSkipVx = 122 * mobileScale;
+              const ambientLimit = st.isAmbient && st.skips >= 2;
+              const slopeKick = Math.max(-14, Math.min(22, -dirSlope * absVx * 0.14));
+              const hydroLift = absVx * 0.30;
+              const vhOut = timed
+                ? Math.min(185, Math.max(vhIn * 0.90, absVx * 0.36, 128))
+                : Math.min(168, Math.max(vhIn * 0.72 + slopeKick, hydroLift + slopeKick * 0.5));
+              const minBounceVh = 44 * mobileScale;
+              const canSkip = !ambientLimit && absVx >= minSkipVx && relAngle < maxAngle && (timed || vhOut >= minBounceVh);
 
-              hero.addRipple(st.x, st.layer, timed ? 9.5 : (st.isAmbient ? 4.2 : 6.5));
-              spawnSplash(st.x, surfaceY, st.layer, timed ? 10 : (st.isAmbient ? 4 : 6), timed);
-
-              if (!st.isAmbient) {
-                state.lastSkips = st.skips;
-                if (st.skips > state.bestSkips) {
-                  state.bestSkips = st.skips;
-                  writeStore(STORAGE_BEST, state.bestSkips);
+              if (canSkip) {
+                st.lastSkipAt = t;
+                st.skips += 1;
+                if (timed) {
+                  state.tapBoostUntil = -1;
+                  state.hitstopUntil = t + 0.020;
                 }
-                Audio.skipPlink(st.skips, timed);
-                state.skipHudHideAt = t + 12;
 
-                if (st.skips === 4) spawnCreature(st.x + 24, st.layer, 'fish');
-                if (st.skips === 6) spawnCreature(st.x + 18, st.layer, 'dolphin');
-                if (!st.reachedGuishan && (st.skips >= 7 || (st.x >= info.W * 0.735 && st.skips >= 4))) {
-                  st.reachedGuishan = true;
-                  triggerGuishanPayoff(t, info);
+                const energyFrac = Math.max(0.35, Math.min(1.15, absVx / (340 * mobileScale)));
+                const drag = timed ? 0.95 : (st.isAmbient ? 0.72 : 0.84);
+                st.vh = vhOut;
+                st.vy = -vhOut * newDs;
+                st.vx *= drag;
+                st.vz *= drag;
+                st.spin = Math.max(0.25, st.spin * (timed ? 0.97 : 0.88));
+
+                hero.addRipple(st.x, st.layer, (timed ? 9.5 : (st.isAmbient ? 4.0 : 7.0)) * energyFrac);
+                spawnSplash(st.x, surfaceY, st.layer, Math.max(3, Math.round((timed ? 10 : (st.isAmbient ? 4 : 7)) * energyFrac)), timed, dir);
+
+                if (!st.isAmbient) {
+                  state.lastSkips = st.skips;
+                  if (st.skips > state.bestSkips) {
+                    state.bestSkips = st.skips;
+                    writeStore(STORAGE_BEST, state.bestSkips);
+                  }
+                  Audio.skipPlink(st.skips, timed);
+                  state.skipHudHideAt = t + 12;
+
+                  if (st.skips === 4) spawnCreature(st.x + 52 * dir, st.layer, 'fish', dir);
+                  if (st.skips === 6) spawnCreature(st.x + 36 * dir, st.layer, 'dolphin', dir);
+                  if (!st.reachedGuishan && (st.skips >= 7 || (st.vx > 0 && st.x >= info.W * 0.735 && st.skips >= 4))) {
+                    st.reachedGuishan = true;
+                    triggerGuishanPayoff(t, info);
+                  }
+                  refreshSkipHud();
                 }
-                refreshSkipHud();
-              }
-            } else {
-              st.sinking = true;
-              st.sinkDepth = 0;
-              hero.addRipple(st.x, st.layer, st.isAmbient ? 3.5 : 5.5);
-              spawnBubbles(st.x, surfaceY, st.layer);
-              if (!st.isAmbient) {
-                Audio.plop();
-                state.skipHudHideAt = t + 7;
+              } else {
+                st.sinking = true;
+                st.sinkDepth = 0;
+                st.sinkY0 = surfaceY;
+                st.sinkVx = st.vx * newDs * 0.35;
+                hero.addRipple(st.x, st.layer, st.isAmbient ? 3.5 : 5.5);
+                spawnBubbles(st.x, surfaceY, st.layer);
+                if (!st.isAmbient) {
+                  Audio.plop();
+                  state.skipHudHideAt = t + 7;
+                }
               }
             }
           }
 
-          if (st.x > info.W + 24) {
-            if (!st.isAmbient && !st.reachedGuishan && st.skips >= 4) {
+          if (!st.sinking) {
+            st.trail.push([st.x, st.y]);
+            if (st.trail.length > (st.skips >= 4 ? 16 : 9)) st.trail.shift();
+          }
+
+          if (st.x > info.W + 24 || st.x < -24) {
+            if (!st.isAmbient && !st.reachedGuishan && st.skips >= 4 && st.x > info.W + 24) {
               st.reachedGuishan = true;
               triggerGuishanPayoff(t, info);
               refreshSkipHud();
@@ -584,16 +676,18 @@
           ? state.stone
           : (state.creatures[0] || null);
         if (tgt) {
+          const gEff = tgt.z !== undefined ? SKIP_G * depthScaleAt(tgt.z) : 360;
+          const vxScr = tgt.z !== undefined ? tgt.vx * depthScaleAt(tgt.z) : tgt.vx;
           if (!state.perception.kalman) {
-            state.perception.kalman = { x: tgt.x, y: tgt.y, vx: tgt.vx, vy: tgt.vy };
+            state.perception.kalman = { x: tgt.x, y: tgt.y, vx: vxScr, vy: tgt.vy };
           } else {
             const k = state.perception.kalman;
             const px = k.x + k.vx * dt;
-            const py = k.y + k.vy * dt + 0.5 * 480 * dt * dt;
-            const pvy = k.vy + 480 * dt;
+            const py = k.y + k.vy * dt + 0.5 * gEff * dt * dt;
+            const pvy = k.vy + gEff * dt;
             k.x = px + 0.42 * (tgt.x - px);
             k.y = py + 0.42 * (tgt.y - py);
-            k.vx += 0.28 * (tgt.vx - k.vx);
+            k.vx += 0.28 * (vxScr - k.vx);
             k.vy = pvy + 0.28 * (tgt.vy - pvy);
           }
         } else {
@@ -949,16 +1043,17 @@
         ctx.stroke();
       }
 
-      // Breaching marine creatures (2.5D wave occlusion)
+      // Breaching marine creatures (2.5D wave occlusion, distinct bright silver-winged silhouette)
       for (let i = 0; i < state.creatures.length; i++) {
         const c = state.creatures[i];
         if (c.layer !== li) continue;
+        const cDir = c.dir === -1 ? -1 : 1;
         ctx.save();
         ctx.translate(c.x, c.y);
-        ctx.rotate(Math.atan2(c.vy, c.vx));
-        ctx.scale(c.scale, c.scale);
-        ctx.fillStyle = mixRGB([26, 56, 78], [170, 206, 230], tv, 0.92);
+        ctx.scale(cDir * c.scale, c.scale);
+        ctx.rotate(Math.atan2(c.vy, Math.max(40, Math.abs(c.vx))));
         if (c.kind === 'dolphin') {
+          ctx.fillStyle = mixRGB([26, 56, 78], [170, 206, 230], tv, 0.92);
           ctx.beginPath();
           ctx.moveTo(18, 0);
           ctx.quadraticCurveTo(6, -8, -10, -4);
@@ -975,30 +1070,47 @@
           ctx.closePath();
           ctx.fill();
         } else {
+          // Graceful Pacific flying fish: iridescent translucent wings + silver-ivory body (unmistakable vs dark pebble)
+          ctx.fillStyle = mixRGB([240, 246, 250], [198, 228, 246], tv, 0.58);
+          ctx.beginPath();
+          ctx.moveTo(4, -1);
+          ctx.quadraticCurveTo(-2, -14, -13, -10);
+          ctx.quadraticCurveTo(-7, -4, -3, -1);
+          ctx.closePath();
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(3, 1);
+          ctx.quadraticCurveTo(-3, 10, -10, 8);
+          ctx.quadraticCurveTo(-5, 4, -2, 1);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = mixRGB([236, 244, 248], [214, 236, 248], tv, 0.94);
           ctx.beginPath();
           ctx.moveTo(12, 0);
-          ctx.quadraticCurveTo(2, -4, -11, -1);
-          ctx.lineTo(-14, -4);
+          ctx.quadraticCurveTo(2, -3.5, -10, -1);
+          ctx.lineTo(-15, -5);
           ctx.lineTo(-12, 0);
-          ctx.lineTo(-14, 4);
-          ctx.lineTo(-10, 2);
+          ctx.lineTo(-15, 5);
+          ctx.lineTo(-10, 1.5);
           ctx.quadraticCurveTo(2, 3, 12, 0);
           ctx.closePath();
           ctx.fill();
-          ctx.strokeStyle = mixRGB([248, 246, 239], [208, 232, 248], tv, 0.78);
-          ctx.lineWidth = 1.2;
+
+          ctx.strokeStyle = mixRGB([34, 68, 92], [110, 168, 206], tv, 0.72);
+          ctx.lineWidth = 0.9;
           ctx.beginPath();
-          ctx.moveTo(3, -1);
-          ctx.quadraticCurveTo(-4, -10, -10, -7);
+          ctx.moveTo(11, -0.5);
+          ctx.quadraticCurveTo(1, -3.2, -10, -1);
           ctx.stroke();
         }
         ctx.restore();
       }
 
-      // Active skipping stone on its exact depth layer
+      // Active skipping stone on its continuous depth plane
       const st = state.stone;
       if (st && st.layer === li) {
-        const depthScale = lerp(0.56, 1.0, st.layer / 3);
+        const depthScale = depthScaleAt(st.z);
         const alpha = st.isAmbient
           ? (st.sinking ? Math.max(0, 0.45 * (1 - st.sinkDepth / 34)) : 0.48)
           : (st.sinking ? Math.max(0, 1 - st.sinkDepth / 34) : 1.0);
@@ -1017,9 +1129,13 @@
           }
         }
 
+        const dir = st.vx < 0 ? -1 : 1;
+        const flightPitch = st.sinking
+          ? Math.sin(st.rot) * 0.48
+          : Math.max(-0.34, Math.min(0.34, Math.atan2(st.vy, Math.max(60, Math.abs(st.vx) * depthScale)) * 0.42)) * dir + Math.sin(st.rot) * (0.04 + (1 - st.spin) * 0.14);
         ctx.save();
-        ctx.translate(st.x, st.y + (st.sinking ? st.sinkDepth : 0));
-        ctx.rotate(st.sinking ? st.rot * 0.3 : Math.sin(st.rot) * 0.25);
+        ctx.translate(st.x, st.y);
+        ctx.rotate(flightPitch);
         ctx.scale(depthScale, depthScale);
         ctx.globalAlpha = alpha;
         ctx.fillStyle = mixRGB([22, 34, 46], [224, 236, 246], tv);
@@ -1057,22 +1173,25 @@
       if (state.drag && state.drag.moved) {
         const dx = state.drag.curX - state.drag.startX;
         const dy = state.drag.curY - state.drag.startY;
-        if (Math.hypot(dx, dy) < 16) return null;
-        const isPullBack = dx < -10;
-        const minVx = mobile ? 145 : 190;
-        const maxVx = mobile ? Math.min(265, hs.W * 0.68) : Math.min(480, Math.max(300, hs.W * 0.36));
-        const gain = mobile ? 1.8 : 2.7;
-        const vx = Math.min(maxVx, Math.abs(dx) * gain + minVx);
-        const vy = isPullBack
-          ? Math.max(mobile ? -135 : -165, Math.min(-48, -dy * 1.4 - (mobile ? 68 : 78)))
-          : Math.max(mobile ? -135 : -165, Math.min(-48, dy * 1.1 - (mobile ? 74 : 86)));
-        return { x: state.drag.startX, y: Math.min(state.drag.startY, hero.sampleWaveY(3, state.drag.startX, hs.t) - 16), vx, vy };
+        const dist = Math.hypot(dx, dy);
+        if (dist < 14) return null;
+        // Direct 360-degree aim: drag left -> throw left, right -> right, down -> downward, up -> upward
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const minSpd = mobile ? 175 : 220;
+        const maxSpd = mobile ? Math.min(340, hs.W * 0.88) : Math.min(480, Math.max(360, hs.W * 0.40));
+        const spd = Math.min(maxSpd, minSpd + (dist - 14) * (mobile ? 2.2 : 2.6));
+        const vx = Math.max(-480, Math.min(480, ux * spd));
+        const vy = Math.max(-210, Math.min(240, uy * spd));
+        const wave3Y = hero.sampleWaveY(3, state.drag.startX, hs.t);
+        const launchY = Math.max(wave3Y - (mobile ? 38 : 48), Math.min(state.drag.startY, wave3Y - 16));
+        return { x: state.drag.startX, y: launchY, vx, vy };
       }
       if (state.spaceHold) {
         const held = Math.min(1.15, Math.max(0, hero.getNow() - state.spaceHold.t0));
         const p = 0.25 + 0.75 * Math.sin((held / 1.15) * Math.PI * 0.5);
         const sx = hs.W * 0.14;
-        return { x: sx, y: hero.sampleWaveY(3, sx, hs.t) - 22, vx: lerp(215, Math.min(460, hs.W * 0.36), p), vy: lerp(-74, -145, p) };
+        return { x: sx, y: hero.sampleWaveY(3, sx, hs.t) - 22, vx: lerp(240, Math.min(455, Math.max(320, hs.W * 0.36)), p), vy: lerp(-24, -44, p) };
       }
       return null;
     }
@@ -1081,25 +1200,78 @@
       const { t, tv, W, H, horizonY } = info;
       const { ink, hi } = getPalette(tv);
 
-      // Stone-in-hand + dotted aim arc
+      // Stone-in-hand + physically exact 2.5D trajectory preview stopping at first water touch
       const aim = computeCurrentAim(info);
       if (aim) {
+        if (state.stone && state.stone.sinking) state.stone = null;
+        const aimDir = aim.vx < 0 ? -1 : 1;
         ctx.save();
+        const aimAngle = Math.max(-0.38, Math.min(0.38, Math.atan2(aim.vy, Math.max(40, Math.abs(aim.vx))) * 0.48)) * aimDir;
+        ctx.translate(aim.x, aim.y);
+        ctx.rotate(aimAngle);
         ctx.fillStyle = mixRGB([22, 34, 46], [224, 236, 246], tv);
         ctx.beginPath();
-        ctx.ellipse(aim.x, aim.y, 6.5, 2.7, -0.14, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, 6.5, 2.7, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = mixRGB([244, 241, 234], [24, 42, 60], tv, 0.78);
         ctx.lineWidth = 0.85;
         ctx.stroke();
+        ctx.restore();
 
-        ctx.fillStyle = `rgba(${ink[0]},${ink[1]},${ink[2]},0.78)`;
-        for (let i = 1; i <= 7; i++) {
-          const dtA = i * 0.042;
-          ctx.globalAlpha = lerp(0.85, 0.18, i / 7);
+        ctx.save();
+        const mobileScale = W < 640 ? 0.68 : 1.0;
+        let sx = aim.x;
+        let sz = 2.95;
+        const ds0 = depthScaleAt(sz);
+        let sh = Math.max(4, (sampleCalmY(sz, info) - aim.y) / ds0);
+        let svh = -aim.vy / ds0;
+        const svx = Math.max(-480, Math.min(480, aim.vx));
+        const absSvx = Math.abs(svx);
+        const svz = -(Math.max(120, absSvx) / Math.max(400, W * 0.34));
+        const dtStep = 0.028;
+        const maxSteps = 20;
+        let hit = null;
+
+        for (let i = 1; i <= maxSteps; i++) {
+          const ds = depthScaleAt(sz);
+          svh -= SKIP_G * dtStep;
+          sx += svx * ds * dtStep;
+          sz = Math.max(0, sz + svz * dtStep);
+          sh += svh * dtStep;
+          const newDs = depthScaleAt(sz);
+          const simY = sampleCalmY(sz, info) - sh * newDs;
+          const surfY = sampleSurfaceY(sz, sx, t + i * dtStep);
+          if (simY >= surfY && svh < 0) {
+            const dirSlope = sampleSurfaceSlope(sz, sx, t + i * dtStep) * aimDir;
+            const relAngle = Math.atan2(-svh, Math.max(20, absSvx)) - Math.atan(dirSlope) * 0.65;
+            const willSkip = absSvx >= 122 * mobileScale && relAngle < 0.68;
+            hit = { x: sx, y: surfY, ds: newDs, willSkip };
+            break;
+          }
+          if (i % 2 === 0) {
+            const frac = i / maxSteps;
+            const overWater = simY > horizonY - 4;
+            const dotCol = overWater ? [246, 242, 232] : ink;
+            ctx.fillStyle = `rgba(${dotCol[0]},${dotCol[1]},${dotCol[2]},${lerp(0.88, 0.28, frac).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(sx, simY, lerp(2.6, 1.3, frac) * newDs, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        if (hit) {
+          const col = hit.willSkip ? [246, 242, 232] : [186, 198, 210];
+          ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${hit.willSkip ? '0.78' : '0.38'})`;
+          ctx.lineWidth = hit.willSkip ? 1.25 : 0.9;
           ctx.beginPath();
-          ctx.arc(aim.x + aim.vx * dtA, aim.y + aim.vy * dtA + 0.5 * 480 * dtA * dtA, lerp(2.6, 1.1, i / 7), 0, Math.PI * 2);
-          ctx.fill();
+          ctx.ellipse(hit.x, hit.y, 9.0 * hit.ds, 3.0 * hit.ds, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          if (hit.willSkip) {
+            ctx.strokeStyle = `rgba(${hi[0]},${hi[1]},${hi[2]},0.72)`;
+            ctx.lineWidth = 0.95;
+            ctx.beginPath();
+            ctx.ellipse(hit.x, hit.y, 4.2 * hit.ds, 1.5 * hit.ds, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
         }
         ctx.restore();
       }
@@ -1144,7 +1316,7 @@
         for (let i = 0; i <= 12; i++) {
           const dtP = i * 0.045;
           const px = k.x + k.vx * dtP;
-          const py = k.y + k.vy * dtP + 0.5 * 480 * dtP * dtP;
+          const py = k.y + k.vy * dtP + 0.5 * SKIP_G * dtP * dtP;
           if (i === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         }
@@ -1290,7 +1462,7 @@
             state.cliffClicks.length = 0;
             clearLongPress();
             haptic(10);
-            launchStone(x, hero.sampleWaveY(3, x, t) - 20, Math.min(440, Math.max(210, hs.W * 0.54)), -110, { layer: 3 });
+            launchStone(x, hero.sampleWaveY(3, x, t) - 20, Math.min(440, Math.max(240, hs.W * 0.48)), -38, { layer: 2.95 });
             state.drag = null;
           }
         }
@@ -1305,7 +1477,7 @@
       state.drag = null;
       if (aim) {
         haptic(10);
-        launchStone(aim.x, aim.y, aim.vx, aim.vy, { layer: 3 });
+        launchStone(aim.x, aim.y, aim.vx, aim.vy, { layer: 2.95 });
       }
     });
 
@@ -1453,7 +1625,7 @@
         const hs = hero.getState();
         const aim = computeCurrentAim({ ...hs, t: hero.getNow() });
         state.spaceHold = null;
-        if (aim) launchStone(aim.x, aim.y, aim.vx, aim.vy, { layer: 3 });
+        if (aim) launchStone(aim.x, aim.y, aim.vx, aim.vy, { layer: 2.95 });
       }
     });
 
