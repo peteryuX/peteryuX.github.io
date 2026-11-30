@@ -45,7 +45,7 @@
           badge: 'Current',
           current: true,
           role: 'Tech Lead Manager · Android XR Perception',
-          detail: 'Working on Android XR on-device perception with teammates across the US and Europe, and leading a team in Taipei.',
+          detail: 'Working on Android XR on-device perception with teammates across the US and Europe, and leading a small team in Taipei.',
           period: 'Feb 2025 — Present'
         },
         {
@@ -140,7 +140,7 @@
           badge: '現職',
           current: true,
           role: 'Tech Lead Manager · Android XR Perception',
-          detail: '參與 Android XR 裝置端感知開發，在台北帶領團隊，並與美國、歐洲的同組夥伴跨區合作。',
+          detail: '參與 Android XR 裝置端感知開發，在台北帶領一個小團隊，並與美國、歐洲的同組夥伴跨區合作。',
           period: '2025.02 — 至今'
         },
         {
