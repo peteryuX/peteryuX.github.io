@@ -140,7 +140,8 @@
       spaceHold: null,
       tapBoostUntil: -1,
       hitstopUntil: 0,
-      nextAmbientAt: 18,
+      nextAmbientAt: 22,
+      nextFishAt: 10 + Math.random() * 8,
       particles: [],
       rings: [],
       creatures: [],
@@ -441,20 +442,96 @@
       }
     }
 
-    function spawnCreature(x, layer, kind, dir) {
+    function spawnFishSpray(x, y, layer, dir, count) {
       const d = dir === -1 ? -1 : 1;
+      for (let i = 0; i < count; i++) {
+        const ang = -Math.PI * (0.22 + Math.random() * 0.48);
+        const spd = 48 + Math.random() * 58;
+        state.particles.push({
+          x: x + (Math.random() - 0.5) * 6,
+          y: y - Math.random() * 2,
+          vx: Math.cos(ang) * spd - 24 * d,
+          vy: Math.sin(ang) * spd,
+          r: 1.0 + Math.random() * 1.1,
+          life: 0,
+          maxLife: 0.34 + Math.random() * 0.22,
+          layer,
+          accent: false
+        });
+      }
+    }
+
+    function spawnCreature(x, layer, kind, dir, opts) {
+      const d = dir === -1 ? -1 : 1;
+      const o = opts || {};
       const baseY = hero.sampleWaveY(layer, x, hero.getNow());
+      if (kind === 'fish') {
+        const scale = o.scale !== undefined ? o.scale : lerp(0.76, 1.10, layer / 3);
+        const mobileScale = hero.getState().W < 640 ? 0.78 : 1.0;
+        const speed = (o.speed || (178 + Math.random() * 34)) * mobileScale;
+        const delay = o.delay || 0;
+        state.creatures.push({
+          kind: 'fish',
+          dir: d,
+          x,
+          y: baseY + 8,
+          vx: speed * d,
+          vy: -(o.launchVy || (96 + Math.random() * 18)) * Math.max(0.84, scale),
+          layer,
+          age: 0,
+          delay,
+          launched: false,
+          scale,
+          wingOpen: 0.14,
+          phase: Math.random() * Math.PI * 2,
+          cruiseAlt: (o.cruiseAlt || (16 + Math.random() * 9)) * Math.max(0.82, scale),
+          glideEnd: o.glideEnd || (1.28 + Math.random() * 0.45),
+          canTouchAndGo: Boolean(o.canTouchAndGo),
+          touchedDown: false,
+          touchScullUntil: -1,
+          scullTick: 0,
+          trail: []
+        });
+        return;
+      }
       state.creatures.push({
         kind,
         dir: d,
         x,
         y: baseY + 6,
-        vx: (kind === 'fish' ? 195 : 155) * d,
-        vy: kind === 'fish' ? -185 : -215,
+        vx: 155 * d,
+        vy: -215,
         layer,
         age: 0,
+        launched: true,
         scale: lerp(0.82, 1.15, layer / 3)
       });
+    }
+
+    function spawnAmbientFlyingFish(info) {
+      const mobile = info.W < 640;
+      const dir = Math.random() < 0.62 ? 1 : -1;
+      const baseLayer = Math.random() < 0.52 ? 1 : 2;
+      const startX = dir === 1
+        ? info.W * (mobile ? (0.12 + Math.random() * 0.24) : (0.14 + Math.random() * 0.34))
+        : info.W * (mobile ? (0.64 + Math.random() * 0.24) : (0.52 + Math.random() * 0.34));
+      const roll = Math.random();
+      const schoolSize = roll < 0.62 ? 1 : (roll < 0.90 ? 2 : 3);
+      for (let i = 0; i < schoolSize; i++) {
+        const fLayer = (i === 1 && Math.random() < 0.42) ? (baseLayer === 1 ? 2 : 1) : baseLayer;
+        const fx = startX - i * dir * (mobile ? 18 : 30) + (Math.random() - 0.5) * 14;
+        const baseScale = lerp(0.76, 1.06, fLayer / 3) * (i === 0 ? 1.0 : (0.86 + Math.random() * 0.14));
+        spawnCreature(fx, fLayer, 'fish', dir, {
+          delay: i * (0.14 + Math.random() * 0.08),
+          scale: baseScale,
+          speed: 170 + Math.random() * 34 - i * 8,
+          launchVy: 92 + Math.random() * 18,
+          cruiseAlt: 15 + Math.random() * 9 + i * 2.5,
+          glideEnd: 1.28 + Math.random() * 0.46,
+          canTouchAndGo: i === 0 && Math.random() < 0.48
+        });
+      }
+      hero.ensureRunning();
     }
 
     function spawnBirds(W, horizonY) {
@@ -492,11 +569,18 @@
       state.auroraAlpha += (state.auroraTarget - state.auroraAlpha) * Math.min(1, dt * 1.15);
       if (state.dawnBloom > 0.002) state.dawnBloom = Math.max(0, state.dawnBloom - dt * 0.22);
 
-      // Subtle idle environmental tell every ~24s
-      if (!state.stone && !state.drag && !state.spaceHold && info.isVisible && t > state.nextAmbientAt) {
-        state.nextAmbientAt = t + 24 + Math.random() * 10;
-        const sx = info.W * 0.14;
-        launchStone(sx, hero.sampleWaveY(2, sx, t) - 20, Math.min(285, Math.max(195, info.W * 0.26)), -26, { layer: 2, isAmbient: true });
+      // Subtle idle environmental tells: occasional Kuroshio flying fish & rare distant stone skip
+      if (!state.stone && !state.drag && !state.spaceHold && info.isVisible) {
+        if (state.creatures.length === 0 && t > state.nextFishAt) {
+          state.nextFishAt = t + 36 + Math.random() * 26;
+          if (state.nextAmbientAt < t + 10) state.nextAmbientAt = t + 10 + Math.random() * 8;
+          spawnAmbientFlyingFish(info);
+        } else if (state.creatures.length === 0 && t > state.nextAmbientAt) {
+          state.nextAmbientAt = t + 28 + Math.random() * 14;
+          if (state.nextFishAt < t + 9) state.nextFishAt = t + 9 + Math.random() * 7;
+          const sx = info.W * 0.14;
+          launchStone(sx, hero.sampleWaveY(2, sx, t) - 20, Math.min(285, Math.max(195, info.W * 0.26)), -26, { layer: 2, isAmbient: true });
+        }
       }
 
       if (state.skipHudVisible && !state.stone && !state.drag && !state.spaceHold && t > state.skipHudHideAt) {
@@ -648,6 +732,81 @@
 
       for (let i = state.creatures.length - 1; i >= 0; i--) {
         const c = state.creatures[i];
+        if (c.kind === 'fish') {
+          if (c.delay > 0) {
+            c.delay -= dt;
+            c.y = hero.sampleWaveY(c.layer, c.x, t) + 10;
+            continue;
+          }
+          if (!c.launched) {
+            c.launched = true;
+            const wy0 = hero.sampleWaveY(c.layer, c.x, t);
+            c.y = wy0 + 4;
+            hero.addRipple(c.x, c.layer, 4.6 * c.scale);
+            spawnFishSpray(c.x, wy0, c.layer, c.dir, 4);
+          }
+          c.age += dt;
+          const wy = hero.sampleWaveY(c.layer, c.x, t);
+          const alt = wy - c.y;
+
+          if (c.age < 0.22) {
+            // Phase 1: Surface breakout & rapid tail-scull while unfurling pectoral wings
+            c.wingOpen = Math.min(1, c.wingOpen + dt * 4.8);
+            c.vy += 265 * dt;
+            if (alt < 15 && c.scullTick < 2 && c.age > 0.06 + c.scullTick * 0.07) {
+              c.scullTick += 1;
+              spawnFishSpray(c.x - 10 * c.dir, wy, c.layer, c.dir, 2);
+            }
+          } else if (c.age < c.glideEnd) {
+            // Phase 2: Ground-effect aerodynamic glide over Pacific swells
+            c.wingOpen = Math.min(1, c.wingOpen + dt * 3.8);
+            const glideFrac = (c.age - 0.22) / Math.max(0.25, c.glideEnd - 0.22);
+            const dippingForBoost = c.canTouchAndGo && !c.touchedDown && c.age > 0.52;
+            const targetAlt = dippingForBoost
+              ? 4
+              : c.cruiseAlt * (1 - glideFrac * 0.28) + Math.sin(c.age * 3.8 + c.phase) * 4.2;
+
+            const groundLift = Math.max(-75, Math.min(130, (targetAlt - alt) * 3.6 - c.vy * 1.45));
+            c.vy += (52 - groundLift) * dt;
+            c.vx *= Math.exp(-0.20 * dt);
+
+            // Signature Pacific flying fish touch-and-go tail-dip re-boost!
+            if (dippingForBoost && alt <= 8.5 && c.vy > -10) {
+              c.touchedDown = true;
+              c.touchScullUntil = c.age + 0.19;
+              c.vy = -(88 + Math.random() * 20) * Math.max(0.84, c.scale);
+              c.vx *= 1.14;
+              c.glideEnd = c.age + 0.70 + Math.random() * 0.30;
+              hero.addRipple(c.x, c.layer, 5.2 * c.scale);
+              spawnFishSpray(c.x - 10 * c.dir, wy, c.layer, c.dir, 4);
+            }
+          } else {
+            // Phase 3: Sleek wing fold & clean nose-first re-entry
+            c.wingOpen = Math.max(0.10, c.wingOpen - dt * 4.6);
+            c.vy += 350 * dt;
+            c.vx *= Math.exp(-0.18 * dt);
+          }
+
+          c.x += c.vx * dt;
+          c.y += c.vy * dt;
+
+          if (c.y < wy + 2) {
+            c.trail.push({ x: c.x - 4 * c.dir * c.scale, y: c.y });
+            if (c.trail.length > 12) c.trail.shift();
+          }
+
+          const wyAfter = hero.sampleWaveY(c.layer, c.x, t);
+          const offScreen = c.x < -44 || c.x > info.W + 44;
+          if ((c.age > 0.30 && c.y > wyAfter + 12) || c.age > 3.8 || offScreen) {
+            if (!offScreen && c.age <= 3.8) {
+              hero.addRipple(c.x, c.layer, 5.4 * c.scale);
+              spawnSplash(c.x, wyAfter, c.layer, 5, false, c.dir);
+            }
+            state.creatures.splice(i, 1);
+          }
+          continue;
+        }
+
         c.age += dt;
         c.vy += 360 * dt;
         c.x += c.vx * dt;
@@ -656,7 +815,7 @@
         if ((c.age > 0.25 && c.y > wy + 18) || c.age > 1.65) {
           if (c.age <= 1.65) {
             hero.addRipple(c.x, c.layer, 6.0);
-            spawnSplash(c.x, wy, c.layer, 6, false);
+            spawnSplash(c.x, wy, c.layer, 6, false, c.dir);
           }
           state.creatures.splice(i, 1);
         }
@@ -672,11 +831,14 @@
 
       // 2D Kalman Tracker (runs in same frame BEFORE rendering!)
       if (state.perception.active) {
+        const activeCreature = state.creatures.find((c) => c.launched !== false) || null;
         const tgt = (state.stone && !state.stone.isAmbient && !state.stone.sinking)
           ? state.stone
-          : (state.creatures[0] || null);
+          : activeCreature;
         if (tgt) {
-          const gEff = tgt.z !== undefined ? SKIP_G * depthScaleAt(tgt.z) : 360;
+          const gEff = tgt.z !== undefined
+            ? SKIP_G * depthScaleAt(tgt.z)
+            : (tgt.kind === 'fish' && tgt.age >= 0.22 && tgt.age < tgt.glideEnd ? 48 : 360);
           const vxScr = tgt.z !== undefined ? tgt.vx * depthScaleAt(tgt.z) : tgt.vx;
           if (!state.perception.kalman) {
             state.perception.kalman = { x: tgt.x, y: tgt.y, vx: vxScr, vy: tgt.vy };
@@ -1046,12 +1208,32 @@
       // Breaching marine creatures (2.5D wave occlusion, distinct bright silver-winged silhouette)
       for (let i = 0; i < state.creatures.length; i++) {
         const c = state.creatures[i];
-        if (c.layer !== li) continue;
+        if (c.layer !== li || c.launched === false) continue;
         const cDir = c.dir === -1 ? -1 : 1;
+
+        if (c.kind === 'fish' && c.trail && c.trail.length > 2) {
+          // Whisper-thin gossamer mist slipstream behind gliding wings
+          const w = c.wingOpen || 0;
+          ctx.lineCap = 'round';
+          for (let j = 1; j < c.trail.length; j++) {
+            const frac = j / c.trail.length;
+            const a = frac * (0.14 + 0.14 * w);
+            ctx.strokeStyle = mixRGB([246, 248, 250], [186, 224, 242], tv, a.toFixed(3));
+            ctx.lineWidth = (0.55 + 0.9 * frac) * c.scale;
+            ctx.beginPath();
+            ctx.moveTo(c.trail[j - 1].x, c.trail[j - 1].y);
+            ctx.lineTo(c.trail[j].x, c.trail[j].y);
+            ctx.stroke();
+          }
+        }
+
         ctx.save();
         ctx.translate(c.x, c.y);
         ctx.scale(cDir * c.scale, c.scale);
-        ctx.rotate(Math.atan2(c.vy, Math.max(40, Math.abs(c.vx))));
+        const pitch = c.kind === 'fish'
+          ? Math.max(-0.48, Math.min(0.54, Math.atan2(c.vy, Math.max(55, Math.abs(c.vx))) * 0.78))
+          : Math.atan2(c.vy, Math.max(40, Math.abs(c.vx)));
+        ctx.rotate(pitch);
         if (c.kind === 'dolphin') {
           ctx.fillStyle = mixRGB([26, 56, 78], [170, 206, 230], tv, 0.92);
           ctx.beginPath();
@@ -1070,39 +1252,75 @@
           ctx.closePath();
           ctx.fill();
         } else {
-          // Graceful Pacific flying fish: iridescent translucent wings + silver-ivory body (unmistakable vs dark pebble)
-          ctx.fillStyle = mixRGB([240, 246, 250], [198, 228, 246], tv, 0.58);
+          // Graceful Pacific flying fish (Cypselurus): articulated 4 translucent wings, sunlit bank shimmer, sculling asymmetric tail
+          const w = c.wingOpen !== undefined ? c.wingOpen : 1;
+          const bank = Math.sin(c.age * 5.6 + (c.phase || 0)) * 0.18 * w;
+          const sculling = c.age < 0.24 || (c.touchScullUntil > 0 && c.age < c.touchScullUntil);
+          const tailWag = sculling ? Math.sin(c.age * 56) * 2.4 : Math.sin(c.age * 8 + (c.phase || 0)) * 0.45;
+          const upperSpan = (3.5 + 12.0 * w) * (1 + bank);
+          const lowerSpan = (2.6 + 8.6 * w) * (1 - bank * 0.8);
+          const wingBack = 6 + 9 * w;
+
+          // Far (upper) translucent pectoral wing
+          ctx.fillStyle = mixRGB([236, 245, 250], [182, 222, 244], tv, (0.38 + 0.24 * w).toFixed(3));
           ctx.beginPath();
-          ctx.moveTo(4, -1);
-          ctx.quadraticCurveTo(-2, -14, -13, -10);
-          ctx.quadraticCurveTo(-7, -4, -3, -1);
-          ctx.closePath();
-          ctx.fill();
-          ctx.beginPath();
-          ctx.moveTo(3, 1);
-          ctx.quadraticCurveTo(-3, 10, -10, 8);
-          ctx.quadraticCurveTo(-5, 4, -2, 1);
+          ctx.moveTo(4.5, -1.0);
+          ctx.quadraticCurveTo(-1.0, -upperSpan, -wingBack, -upperSpan * 0.70);
+          ctx.quadraticCurveTo(-6.5, -upperSpan * 0.28, -3.0, -0.8);
           ctx.closePath();
           ctx.fill();
 
-          ctx.fillStyle = mixRGB([236, 244, 248], [214, 236, 248], tv, 0.94);
+          // Small secondary pelvic fin (authentic 4-winged glide silhouette)
+          if (w > 0.35) {
+            ctx.fillStyle = mixRGB([238, 246, 250], [186, 224, 244], tv, (0.34 * w).toFixed(3));
+            ctx.beginPath();
+            ctx.moveTo(-4.0, 0.8);
+            ctx.quadraticCurveTo(-7.2, 4.8 * w, -10.4, 3.6 * w);
+            ctx.quadraticCurveTo(-7.5, 1.8 * w, -6.2, 0.8);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          // Streamlined silver-ivory body + asymmetric forked flying-fish tail (longer lower caudal lobe)
+          ctx.fillStyle = mixRGB([238, 246, 250], [216, 238, 250], tv, 0.95);
           ctx.beginPath();
-          ctx.moveTo(12, 0);
-          ctx.quadraticCurveTo(2, -3.5, -10, -1);
-          ctx.lineTo(-15, -5);
-          ctx.lineTo(-12, 0);
-          ctx.lineTo(-15, 5);
-          ctx.lineTo(-10, 1.5);
-          ctx.quadraticCurveTo(2, 3, 12, 0);
+          ctx.moveTo(12.5, 0);
+          ctx.quadraticCurveTo(3.0, -3.4, -9.8, -1.0);
+          ctx.lineTo(-14.6, -4.4 + tailWag * 0.65);
+          ctx.lineTo(-11.8, 0.2 + tailWag * 0.35);
+          ctx.lineTo(-16.4, 6.2 + tailWag);
+          ctx.lineTo(-9.8, 1.6);
+          ctx.quadraticCurveTo(2.5, 3.0, 12.5, 0);
           ctx.closePath();
           ctx.fill();
 
-          ctx.strokeStyle = mixRGB([34, 68, 92], [110, 168, 206], tv, 0.72);
-          ctx.lineWidth = 0.9;
+          // Kyoto indigo dorsal ink ridge
+          ctx.strokeStyle = mixRGB([32, 66, 90], [116, 178, 216], tv, 0.78);
+          ctx.lineWidth = 0.95;
           ctx.beginPath();
-          ctx.moveTo(11, -0.5);
-          ctx.quadraticCurveTo(1, -3.2, -10, -1);
+          ctx.moveTo(11.6, -0.5);
+          ctx.quadraticCurveTo(2.0, -3.2, -9.8, -1.0);
           ctx.stroke();
+
+          // Near (lower) translucent pectoral wing with sunlit/moonlit leading-edge glint
+          ctx.fillStyle = mixRGB([244, 250, 252], [202, 234, 250], tv, (0.44 + 0.24 * w).toFixed(3));
+          ctx.beginPath();
+          ctx.moveTo(4.0, 0.9);
+          ctx.quadraticCurveTo(-1.8, lowerSpan, -wingBack * 0.88, lowerSpan * 0.78);
+          ctx.quadraticCurveTo(-5.6, lowerSpan * 0.34, -2.5, 0.9);
+          ctx.closePath();
+          ctx.fill();
+
+          // Delicate iridescent specular rim along leading wing edge (catches sun/moon as it banks)
+          const glint = Math.max(0, 0.36 + bank * 1.8) * w;
+          if (glint > 0.08) {
+            ctx.strokeStyle = mixRGB([255, 254, 250], [224, 246, 255], tv, Math.min(0.88, glint).toFixed(3));
+            ctx.lineWidth = 0.85;
+            ctx.beginPath();
+            ctx.moveTo(4.2, -1.0);
+            ctx.quadraticCurveTo(-1.0, -upperSpan * 0.94, -wingBack * 0.92, -upperSpan * 0.68);
+            ctx.stroke();
+          }
         }
         ctx.restore();
       }
