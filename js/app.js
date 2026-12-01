@@ -31,7 +31,7 @@
       auroraDesc: 'Built during a trip to the Nordics after realizing aurora numbers aren\'t much help without knowing where the clouds clear. It combines NOAA space weather, MET Norway cloud layers, and aviation METAR reports, backtested against over ten years of records.',
       ohwhatifBadge: 'Ongoing',
       ohwhatifLink: 'Website ↗',
-      ohwhatifDesc: 'A small web studio I maintain to record passing “what if” ideas and turn them into interactive prototypes.',
+      ohwhatifDesc: 'A small independent web studio for zero-login tools and experiments sparked by passing “what if” ideas—from aurora forecasting to reflection, music, and mini-games.',
       ossLabel: 'Open Source (2019–2020)',
       repoRetina: 'Single-stage face detection and 5-point landmarks in TensorFlow 2, with ResNet50 / MobileNetV2 support.',
       repoArc: 'TensorFlow 2 implementation of ArcFace (CVPR 2019) face recognition.',
@@ -99,7 +99,7 @@
           ]
         }
       ],
-      footerCopy: 'Peter Huang · Taipei',
+      footerCopy: 'Peter Huang · Taipei · Personal site, views my own',
       backTop: 'Top ↑'
     },
 
@@ -126,7 +126,7 @@
       auroraDesc: '在北歐旅行途中寫的工具。當時發現只看極光指數不太夠，雲層才是關鍵，就把 NOAA、挪威氣象局雲圖與航空氣象 METAR 整在一起，也拿十多年歷史資料跑過回測。',
       ohwhatifBadge: '持續維護',
       ohwhatifLink: '開啟網站 ↗',
-      ohwhatifDesc: '用來記錄日常閃過的「如果……」靈感，並把想到的點子做成可直接互動的小型網頁作品。',
+      ohwhatifDesc: '獨立維護的小型網頁工作室，把日常閃過的「如果……」做成不用登入即可直接互動的小工具——從極光雷達、心緒與關係，到音樂與小遊戲。',
       ossLabel: '早期開源實作（2019–2020）',
       repoRetina: 'TensorFlow 2 單階段人臉偵測與五點定位，支援 ResNet50 / MobileNetV2。',
       repoArc: 'ArcFace（CVPR 2019）人臉辨識的 TensorFlow 2 實作。',
@@ -194,7 +194,7 @@
           ]
         }
       ],
-      footerCopy: '黃冠諭 · 台北',
+      footerCopy: '黃冠諭 · 台北 · 個人網站，內容僅代表個人觀點',
       backTop: '回到頂部 ↑'
     }
   };
@@ -413,7 +413,7 @@
 
       const auroraLink = document.getElementById('aurora-live-link');
       if (auroraLink) {
-        auroraLink.href = `https://peteryux.github.io/nordic-aurora-radar/?lang=${currentLang}`;
+        auroraLink.href = `https://ohwhatif.com/nordic-aurora-radar/?lang=${currentLang}`;
       }
 
       renderTimeline(d.timeline);
