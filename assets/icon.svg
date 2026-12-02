@@ -1,11 +1,30 @@
-<svg viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <mask id="tcMask">
-      <rect width="180" height="180" fill="#fff"/>
-      <rect x="0" y="96" width="180" height="9" fill="#000"/>
-      <rect x="0" y="116" width="180" height="11" fill="#000"/>
-    </mask>
+    <linearGradient id="bg-l" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f8f5ee"/>
+      <stop offset="100%" stop-color="#ece6d9"/>
+    </linearGradient>
+    <linearGradient id="bg-d" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#152334"/>
+      <stop offset="100%" stop-color="#0c141e"/>
+    </linearGradient>
   </defs>
-  <rect width="180" height="180" rx="38" fill="#F3EFE6"/>
-  <circle cx="90" cy="90" r="54" fill="#142C42" mask="url(#tcMask)"/>
+  <style>
+    .bg-d, .rim-d { display: none; }
+    .p-mark { fill: #142c42; }
+    .p-echo { fill: #5c93b5; fill-opacity: 0.26; }
+    .p-seal { fill: #b6452c; }
+    @media (prefers-color-scheme: dark) {
+      .bg-d, .rim-d { display: block; }
+      .p-mark { fill: #eef1f5; }
+      .p-echo { fill: #76b6dd; fill-opacity: 0.30; }
+      .p-seal { fill: #d96b4e; }
+    }
+  </style>
+  <rect width="512" height="512" rx="108" fill="url(#bg-l)"/>
+  <rect class="bg-d" width="512" height="512" rx="108" fill="url(#bg-d)"/>
+  <rect class="rim-d" x="8" y="8" width="496" height="496" rx="100" fill="none" stroke="#25374c" stroke-width="6"/>
+  <path class="p-mark" fill="#142c42" fill-rule="evenodd" d="M 134 108 L 284 108 C 354 108 400 152 400 218 C 400 284 354 328 284 328 L 204 328 L 204 406 L 134 406 Z M 204 174 L 204 262 L 278 262 C 310 262 330 244 330 218 C 330 192 310 174 278 174 Z"/>
+  <path class="p-echo" fill="#5c93b5" fill-opacity="0.26" d="M 278 174 C 310 174 330 192 330 218 C 330 244 310 262 278 262 L 248 262 L 248 174 Z"/>
+  <circle class="p-seal" fill="#b6452c" cx="352" cy="372" r="36"/>
 </svg>

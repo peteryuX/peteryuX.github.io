@@ -6,14 +6,16 @@
   "background_color": "#f4f1ea",
   "icons": [
     {
-      "src": "assets/apple-touch-icon.png",
+      "src": "assets/apple-touch-icon.png?v=20261202",
       "sizes": "180x180",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "assets/icon-512.png",
+      "src": "assets/icon-512.png?v=20261202",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
