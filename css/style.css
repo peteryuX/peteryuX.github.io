@@ -804,6 +804,15 @@ html[lang="zh-Hant"] .section-title {
   margin-top: -1.65rem;
 }
 
+.editorial-plate--quiet {
+  padding: 1.05rem 0 1.25rem;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background-color: transparent;
+  margin-top: -1.35rem;
+  margin-bottom: 2.35rem;
+}
+
 .plate-top {
   display: flex;
   flex-wrap: wrap;
@@ -1049,9 +1058,9 @@ html[lang="zh-Hant"] .section-title {
 }
 
 .timeline-role {
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   font-weight: 500;
-  color: var(--muted);
+  color: var(--fg);
 }
 
 .timeline-detail {
