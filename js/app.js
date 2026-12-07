@@ -17,25 +17,26 @@
       navResearch: 'Research',
       heroName: 'Peter Huang <span class="hero-name-sub">Kuan-Yu Huang</span>',
       heroLead: 'Computer vision & 3D perception.',
-      heroBio: 'Currently working on Android XR at <a href="https://arvr.google.com/" target="_blank" rel="noopener noreferrer" class="text-link">Google</a>, following earlier roles at <a href="https://www.vive.com/us/" target="_blank" rel="noopener noreferrer" class="text-link">HTC VIVE</a> and Garena. A curated collection of personal projects, open-source work, and papers.',
+      heroBio: 'Currently working on Android XR at Google, following earlier roles at HTC VIVE and Garena. Outside work, I build quiet, zero-login web tools at <a href="https://ohwhatif.com/" target="_blank" rel="noopener noreferrer" class="text-link">OhWhatIf</a>.',
       railLoc: 'Taipei',
       copyEmailShort: 'Copy Email',
       emailLabel: 'Email',
       copiedText: 'Copied · peter124574@gmail.com',
       copiedShort: 'Copied ✓',
       secProjects: 'Projects & Open Source',
-      auroraBadge: 'Side Project',
+      auroraBadge: 'OhWhatIf · Featured',
       liveApp: 'Live App ↗',
       validation: 'Backtest',
       auroraDesc: 'Built during a trip to the Nordics after realizing aurora numbers aren\'t much help without knowing where the clouds clear. It combines NOAA space weather, MET Norway cloud layers, and aviation METAR reports, backtested against over ten years of records.',
+      auroraMeta: 'PWA · IGRF-14 / NOAA / MET Norway / METAR · 10+ yr backtest',
       ohwhatifBadge: 'Ongoing',
       ohwhatifLink: 'Website ↗',
       ohwhatifDesc: 'A small independent web studio for zero-login tools and experiments sparked by passing “what if” ideas—from aurora forecasting to reflection, music, and mini-games.',
-      ossLabel: 'Open Source (2019–2020)',
+      ossLabel: 'Earlier Open Source (2019–2020)',
       repoRetina: 'Single-stage face detection and 5-point landmarks in TensorFlow 2, with ResNet50 / MobileNetV2 support.',
       repoArc: 'TensorFlow 2 implementation of ArcFace (CVPR 2019) face recognition.',
       repoEsrgan: 'TensorFlow 2 implementation of ESRGAN (ECCV 2018) image super-resolution.',
-      moreReposNote: 'More repos covering GHM-loss, PC-DARTS, and SNPE notes are on GitHub.',
+      moreReposNote: 'Earlier computer vision implementations and mobile inference notes (GHM-loss, PC-DARTS, SNPE) live on GitHub.',
       allReposLink: 'All on GitHub ↗',
       secExp: 'Experience',
       timeline: [
@@ -50,13 +51,13 @@
         {
           org: 'HTC VIVE',
           role: 'Senior Assistant Manager & Tech Lead · XR Scene Understanding',
-          detail: 'Worked on real-time depth estimation, semantic segmentation, and 3D room reconstruction for VIVE Focus Vision and XR Elite, and contributed to an indoor 3D capture rig and multi-user labeling system.',
+          detail: 'Returned to work on real-time depth estimation, semantic segmentation, and 3D room reconstruction for VIVE Focus Vision and XR Elite, alongside an indoor 3D capture rig and multi-user labeling system.',
           period: 'Nov 2022 — Feb 2025'
         },
         {
           org: 'Dcard',
           role: 'Senior Machine Learning Engineer · Post Recommendation',
-          detail: 'Worked on feed ranking, NLP sentiment analysis, and anomaly detection.',
+          detail: 'Built feed-ranking models, NLP sentiment analysis, and anomaly detection pipelines.',
           period: 'Aug 2022 — Nov 2022'
         },
         {
@@ -68,7 +69,7 @@
         {
           org: 'HTC VIVE',
           role: 'Engineer → Principal Engineer · VR/AR Computer Vision',
-          detail: 'Worked on on-device hand, face, body, and 6-DoF controller tracking for VIVE Focus 3 and Cosmos, along with model quantization, synthetic data workflows, and a multi-camera motion capture setup.',
+          detail: 'Developed on-device hand, face, body, and 6-DoF controller tracking for VIVE Focus 3 and Cosmos, plus model quantization, synthetic data workflows, and a multi-camera motion capture setup.',
           period: 'Dec 2017 — Feb 2021'
         }
       ],
@@ -83,18 +84,17 @@
           venue: 'IEEE SAM 2020 · Conference Paper',
           title: 'Coupled Adversarial Net for Single Image Super-Resolution',
           authors: 'S.-Y. Su, <strong>K.-Y. Huang</strong>, C.-W. Lin',
-          desc: 'Used a shared Siamese discriminator to compute both adversarial loss and semantic feature distance in single-image super-resolution, removing the need for a separate pretrained perceptual network.',
+          desc: 'Trained a single shared Siamese discriminator to judge both visual realism and feature similarity when sharpening photos, removing the need for a separate pretrained perceptual network.',
           links: [
-            { label: 'IEEE Xplore ↗', url: 'https://ieeexplore.ieee.org/document/9104288', accent: true },
-            { label: 'Slides ↗', url: 'https://drive.google.com/file/d/1vRl-KzjME1YsZ8MMoa1YzVe2M_aSxWBx/view?usp=sharing' }
+            { label: 'IEEE Xplore ↗', url: 'https://ieeexplore.ieee.org/document/9104288', accent: true }
           ]
         },
         {
           venue: '2017 · M.S. Thesis · NTHU',
-          title: 'Pairwise Learning on Image Quality Assessment using Deep Siamese Neural Network',
+          title: 'Pairwise Learning on Image Quality Assessment using Deep Siamese Neural Networks',
           desc: 'Trained a deep Siamese network on pairwise comparisons for subjective image quality assessment, letting annotators compare two images rather than assign absolute scores.',
           links: [
-            { label: 'Thesis PDF ↗', url: 'https://drive.google.com/file/d/1zC_vFjnTs9s74RT2SB_xEcDwKQv6sKQ_/view?usp=sharing', accent: true }
+            { label: 'NDLTD ↗', url: 'https://ndltd.ncl.edu.tw/handle/8vcecb', accent: true }
           ]
         }
       ],
@@ -111,25 +111,26 @@
       navResearch: '研究',
       heroName: '黃冠諭 <span class="hero-name-sub">Peter Huang</span>',
       heroLead: '專注於電腦視覺與 3D 感知。',
-      heroBio: '目前在 <a href="https://arvr.google.com/" target="_blank" rel="noopener noreferrer" class="text-link">Google</a> 參與 Android XR 開發，曾任職於 <a href="https://www.vive.com/us/" target="_blank" rel="noopener noreferrer" class="text-link">HTC VIVE</a> 與 Garena。這裡整理了一些個人專案、開源實作與論文。',
+      heroBio: '目前在 Google 做 Android XR 感知，之前待過 HTC VIVE 與 Garena。工作之餘，也在 <a href="https://ohwhatif.com/" target="_blank" rel="noopener noreferrer" class="text-link">OhWhatIf</a> 做些免登入的互動網頁小工具。',
       railLoc: '台北',
       copyEmailShort: '複製信箱',
       emailLabel: 'Email',
       copiedText: '已複製 · peter124574@gmail.com',
       copiedShort: '已複製 ✓',
       secProjects: '專案與開源',
-      auroraBadge: '個人專案',
+      auroraBadge: 'OhWhatIf · 代表作',
       liveApp: '開啟應用 ↗',
       validation: '回測紀錄',
       auroraDesc: '在北歐旅行途中寫的工具。當時發現只看極光指數不太夠，雲層才是關鍵，就把 NOAA、挪威氣象局雲圖與航空氣象 METAR 整在一起，也拿十多年歷史資料跑過回測。',
+      auroraMeta: 'PWA · IGRF-14 / NOAA / MET Norway / METAR · 十年以上回測',
       ohwhatifBadge: '持續維護',
       ohwhatifLink: '開啟網站 ↗',
-      ohwhatifDesc: '獨立維護的小型網頁工作室，把日常閃過的「如果……」做成不用登入即可直接互動的小工具——從極光雷達、心緒與關係，到音樂與小遊戲。',
+      ohwhatifDesc: '獨立維護的小型網頁實驗室，把日常閃過的「如果……」做成免登入、打開就能玩的小工具——從極光雷達、日常反思，到音樂與小遊戲。',
       ossLabel: '早期開源實作（2019–2020）',
       repoRetina: 'TensorFlow 2 單階段人臉偵測與五點定位，支援 ResNet50 / MobileNetV2。',
       repoArc: 'ArcFace（CVPR 2019）人臉辨識的 TensorFlow 2 實作。',
       repoEsrgan: 'ESRGAN（ECCV 2018）影像超解析度的 TensorFlow 2 實作。',
-      moreReposNote: 'GitHub 上還有其他早期實作與筆記，包括 GHM-loss、PC-DARTS 和 SNPE 紀錄。',
+      moreReposNote: 'GitHub 上還有其他早期電腦視覺實作與行動端推論筆記（GHM-loss、PC-DARTS、SNPE）。',
       allReposLink: '全部開源專案 ↗',
       secExp: '經歷',
       timeline: [
@@ -137,32 +138,32 @@
           org: 'Google',
           badge: '現職',
           current: true,
-          role: 'Tech Lead Manager · Android XR Perception',
-          detail: '參與 Android XR 裝置端感知開發，在台北帶領一個小團隊，並與美國、歐洲的同組夥伴跨區合作。',
+          role: 'Tech Lead Manager · Android XR 感知',
+          detail: '負責 Android XR 裝置端感知開發，在台北帶領一個小團隊，並與美國、歐洲夥伴跨區合作。',
           period: '2025.02 — 至今'
         },
         {
           org: 'HTC VIVE',
-          role: '資深副理 & Tech Lead · XR 場景理解',
-          detail: '參與 VIVE Focus Vision 與 XR Elite 的即時深度估計、語意分割與 3D 空間建圖開發，並參與建置室內 3D 採集設備與多人標註系統。',
+          role: 'Senior Assistant Manager & Tech Lead · XR 場景理解',
+          detail: '重返 VIVE，投入 Focus Vision 與 XR Elite 的即時深度估計、語意分割與 3D 空間建圖，也參與建置室內 3D 擷取設備與多人標註系統。',
           period: '2022.11 — 2025.02'
         },
         {
           org: 'Dcard',
           role: 'Senior Machine Learning Engineer · 貼文推薦',
-          detail: '參與社群貼文排序模型，以及 NLP 情緒分析與異常事件偵測。',
+          detail: '負責社群貼文排序模型，以及 NLP 情緒分析與異常事件偵測。',
           period: '2022.08 — 2022.11'
         },
         {
           org: 'Garena | SEA (BOOYAH! Live)',
           role: 'Senior Data Scientist · 影音推薦',
-          detail: '與台北、新加坡團隊合作開發直播影音推薦排序模型，並參與資料管線、A/B 測試與異常帳號偵測。',
+          detail: '與台北、新加坡團隊合作打造直播影音推薦排序，並參與資料流程、A/B 測試與異常帳號偵測。',
           period: '2021.02 — 2022.03'
         },
         {
           org: 'HTC VIVE',
-          role: '工程師 → 主任工程師 · VR/AR 電腦視覺',
-          detail: '參與 VIVE Focus 3 與 Cosmos 的裝置端手部、臉部、全身與 6-DoF 控制器追蹤開發，並參與模型量化、合成資料流程與多相機動態捕捉系統建置。',
+          role: 'Engineer → Principal Engineer · VR/AR 電腦視覺',
+          detail: '開發 VIVE Focus 3 與 Cosmos 的裝置端手、臉、全身與 6-DoF 控制器追蹤，也投入模型量化、合成資料與多相機動捕系統。',
           period: '2017.12 — 2021.02'
         }
       ],
@@ -177,23 +178,22 @@
           venue: 'IEEE SAM 2020 · 研討會論文',
           title: 'Coupled Adversarial Net for Single Image Super-Resolution',
           authors: 'S.-Y. Su, <strong>K.-Y. Huang</strong>, C.-W. Lin',
-          desc: '在單張影像超解析度任務中，以共享權重的 Siamese 鑑別器同時計算對抗損失與語意特徵距離，省去額外的預訓練感知網路。',
+          desc: '在單張影像超解析度中，讓單一共享權重的 Siamese 網路同時判斷畫面真實度與語意特徵距離，省去額外的預訓練感知模型。',
           links: [
-            { label: 'IEEE Xplore ↗', url: 'https://ieeexplore.ieee.org/document/9104288', accent: true },
-            { label: '簡報 ↗', url: 'https://drive.google.com/file/d/1vRl-KzjME1YsZ8MMoa1YzVe2M_aSxWBx/view?usp=sharing' }
+            { label: 'IEEE Xplore ↗', url: 'https://ieeexplore.ieee.org/document/9104288', accent: true }
           ]
         },
         {
           venue: '2017 · 碩士論文 · 國立清華大學',
-          title: 'Pairwise Learning on Image Quality Assessment using Deep Siamese Neural Network',
+          title: 'Pairwise Learning on Image Quality Assessment using Deep Siamese Neural Networks',
           desc: '用成對比較資料訓練深度 Siamese 網路做主觀影像品質評估，讓標註者只需比較兩張圖的優劣，不必給絕對分數。',
           links: [
-            { label: '論文 PDF ↗', url: 'https://drive.google.com/file/d/1zC_vFjnTs9s74RT2SB_xEcDwKQv6sKQ_/view?usp=sharing', accent: true }
+            { label: '國圖論文 ↗', url: 'https://ndltd.ncl.edu.tw/handle/8vcecb', accent: true }
           ]
         }
       ],
       footerCopy: '黃冠諭 · 台北 · 個人網站，內容僅代表個人觀點',
-      backTop: '回到頂部 ↑'
+      backTop: '回到頂端 ↑'
     }
   };
 
@@ -203,6 +203,10 @@
   const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function detectInitialLang() {
+    try {
+      const qsLang = new URLSearchParams(window.location.search).get('lang');
+      if (qsLang === 'en' || qsLang === 'zh') return qsLang;
+    } catch (_) {}
     try {
       const saved = window.localStorage.getItem('peteryux_lang');
       if (saved === 'en' || saved === 'zh') return saved;

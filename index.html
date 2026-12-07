@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.webmanifest" />
 
   <title>Peter Huang — Computer Vision &amp; 3D Perception</title>
-  <meta name="description" content="Peter (Kuan-Yu) Huang — Computer vision and 3D perception engineer in Taipei. Android XR at Google, formerly HTC VIVE and Garena." />
+  <meta name="description" content="Peter (Kuan-Yu) Huang (黃冠諭) — Computer vision and 3D perception engineer in Taipei. Android XR at Google, formerly HTC VIVE and Garena, and creator of OhWhatIf." />
   <meta name="author" content="Peter (Kuan-Yu) Huang" />
   <link rel="canonical" href="https://peteryux.github.io/" />
 
@@ -18,14 +18,31 @@
   <meta property="og:url" content="https://peteryux.github.io/" />
   <meta property="og:title" content="Peter Huang — Computer Vision &amp; 3D Perception" />
   <meta property="og:description" content="Computer vision and 3D perception engineer in Taipei. Android XR at Google, formerly HTC VIVE and Garena." />
-  <meta property="og:image" content="https://peteryux.github.io/assets/og-card.png" />
+  <meta property="og:image" content="https://peteryux.github.io/assets/og-card.png?v=20261206" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Peter Huang — Computer Vision and 3D Perception Engineer in Taipei" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Peter Huang — Computer Vision &amp; 3D Perception" />
   <meta name="twitter:description" content="Computer vision and 3D perception engineer in Taipei. Android XR at Google, formerly HTC VIVE and Garena." />
-  <meta name="twitter:image" content="https://peteryux.github.io/assets/og-card.png" />
+  <meta name="twitter:image" content="https://peteryux.github.io/assets/og-card.png?v=20261206" />
+
+  <!-- Structured Data (Person Entity) -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Person",
+      "name": "Peter Huang",
+      "alternateName": ["Kuan-Yu Huang", "黃冠諭"],
+      "jobTitle": "Tech Lead Manager, Android XR Perception",
+      "url": "https://peteryux.github.io/",
+      "sameAs": [
+        "https://github.com/peteryuX",
+        "https://www.linkedin.com/in/kuan-yu-huang/",
+        "https://ohwhatif.com/"
+      ]
+    }
+  </script>
 
   <!-- App Icon & Favicon (Kentō Depth Seal) -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -58,7 +75,7 @@
     })();
   </script>
 
-  <link rel="stylesheet" href="css/style.css?v=20261129a" />
+  <link rel="stylesheet" href="css/style.css?v=20261206a" />
 </head>
 <body id="top">
 
@@ -122,7 +139,7 @@
       </p>
 
       <p id="hero-bio" class="hero-bio">
-        Currently working on Android XR at <a href="https://arvr.google.com/" target="_blank" rel="noopener noreferrer" class="text-link">Google</a>, following earlier roles at <a href="https://www.vive.com/us/" target="_blank" rel="noopener noreferrer" class="text-link">HTC VIVE</a> and Garena. A curated collection of personal projects, open-source work, and papers.
+        Currently working on Android XR at Google, following earlier roles at HTC VIVE and Garena. Outside work, I build quiet, zero-login web tools at <a href="https://ohwhatif.com/" target="_blank" rel="noopener noreferrer" class="text-link">OhWhatIf</a>.
       </p>
 
       <div class="hero-links">
@@ -172,6 +189,7 @@
             <span class="copy-email-label" data-i18n="copyEmailShort">Copy Email</span>
           </button>
           <a href="https://github.com/peteryuX" target="_blank" rel="noopener noreferrer" class="rail-action-link">GitHub ↗</a>
+          <a href="https://www.linkedin.com/in/kuan-yu-huang/" target="_blank" rel="noopener noreferrer" class="rail-action-link">LinkedIn ↗</a>
         </div>
       </div>
     </aside>
@@ -191,7 +209,7 @@
           <div class="plate-top">
             <div class="entry-title-group">
               <h3 class="entry-title">Nordic Aurora Radar</h3>
-              <span class="entry-tag" data-i18n="auroraBadge">Side Project</span>
+              <span class="entry-tag" data-i18n="auroraBadge">OhWhatIf · Featured</span>
             </div>
             <div class="inline-links">
               <a id="aurora-live-link" href="https://ohwhatif.com/nordic-aurora-radar/" target="_blank" rel="noopener noreferrer" class="accent-link" data-i18n="liveApp">Live App ↗</a>
@@ -204,11 +222,11 @@
             Built during a trip to the Nordics after realizing aurora numbers aren't much help without knowing where the clouds clear. It combines NOAA space weather, MET Norway cloud layers, and aviation METAR reports, backtested against over ten years of records.
           </p>
 
-          <p class="meta-line font-mono">PWA · IGRF-14 / NOAA / MET Norway / METAR · 10+ yr backtest</p>
+          <p class="meta-line font-mono" data-i18n="auroraMeta">PWA · IGRF-14 / NOAA / MET Norway / METAR · 10+ yr backtest</p>
         </article>
 
-        <!-- Maintained Web Studio -->
-        <article class="editorial-plate">
+        <!-- Maintained Web Studio (Quiet hairline colophon so flagship plate owns primary focus) -->
+        <article class="editorial-plate editorial-plate--quiet">
           <div class="plate-top">
             <div class="entry-title-group">
               <h3 class="entry-title">OhWhatIf</h3>
@@ -227,7 +245,7 @@
 
         <!-- Open Source (Spotlight Depth-of-Field List) -->
         <div class="list-wrap">
-          <div class="sub-label" data-i18n="ossLabel">Open Source (2019–2020)</div>
+          <div class="sub-label" data-i18n="ossLabel">Earlier Open Source (2019–2020)</div>
 
           <div class="list-group spotlight-group">
             <a href="https://github.com/peteryuX/retinaface-tf2" target="_blank" rel="noopener noreferrer" class="list-row list-row-link spotlight-item">
@@ -274,7 +292,7 @@
           </div>
 
           <div class="list-footer">
-            <span class="muted-note" data-i18n="moreReposNote">More repos covering GHM-loss, PC-DARTS, and SNPE notes are on GitHub.</span>
+            <span class="muted-note" data-i18n="moreReposNote">Earlier computer vision implementations and mobile inference notes (GHM-loss, PC-DARTS, SNPE) live on GitHub.</span>
             <a href="https://github.com/peteryuX?tab=repositories" target="_blank" rel="noopener noreferrer" class="accent-link" data-i18n="allReposLink">All on GitHub ↗</a>
           </div>
         </div>
@@ -307,7 +325,7 @@
               <span class="timeline-period font-mono">Nov 2022 — Feb 2025</span>
             </div>
             <div class="timeline-role">Senior Assistant Manager &amp; Tech Lead · XR Scene Understanding</div>
-            <p class="timeline-detail">Worked on real-time depth estimation, semantic segmentation, and 3D room reconstruction for VIVE Focus Vision and XR Elite, and contributed to an indoor 3D capture rig and multi-user labeling system.</p>
+            <p class="timeline-detail">Returned to work on real-time depth estimation, semantic segmentation, and 3D room reconstruction for VIVE Focus Vision and XR Elite, alongside an indoor 3D capture rig and multi-user labeling system.</p>
           </li>
           <li class="timeline-item">
             <span class="timeline-dot" aria-hidden="true"></span>
@@ -316,7 +334,7 @@
               <span class="timeline-period font-mono">Aug 2022 — Nov 2022</span>
             </div>
             <div class="timeline-role">Senior Machine Learning Engineer · Post Recommendation</div>
-            <p class="timeline-detail">Worked on feed ranking, NLP sentiment analysis, and anomaly detection.</p>
+            <p class="timeline-detail">Built feed-ranking models, NLP sentiment analysis, and anomaly detection pipelines.</p>
           </li>
           <li class="timeline-item">
             <span class="timeline-dot" aria-hidden="true"></span>
@@ -334,7 +352,7 @@
               <span class="timeline-period font-mono">Dec 2017 — Feb 2021</span>
             </div>
             <div class="timeline-role">Engineer → Principal Engineer · VR/AR Computer Vision</div>
-            <p class="timeline-detail">Worked on on-device hand, face, body, and 6-DoF controller tracking for VIVE Focus 3 and Cosmos, along with model quantization, synthetic data workflows, and a multi-camera motion capture setup.</p>
+            <p class="timeline-detail">Developed on-device hand, face, body, and 6-DoF controller tracking for VIVE Focus 3 and Cosmos, plus model quantization, synthetic data workflows, and a multi-camera motion capture setup.</p>
           </li>
         </ol>
 
@@ -366,21 +384,20 @@
               <span class="research-venue">IEEE SAM 2020 · Conference Paper</span>
               <div class="inline-links">
                 <a href="https://ieeexplore.ieee.org/document/9104288" target="_blank" rel="noopener noreferrer" class="accent-link">IEEE Xplore ↗</a>
-                <a href="https://drive.google.com/file/d/1vRl-KzjME1YsZ8MMoa1YzVe2M_aSxWBx/view?usp=sharing" target="_blank" rel="noopener noreferrer" class="text-link">Slides ↗</a>
               </div>
             </div>
             <h3 class="research-title">Coupled Adversarial Net for Single Image Super-Resolution</h3>
             <div class="research-authors">S.-Y. Su, <strong>K.-Y. Huang</strong>, C.-W. Lin</div>
-            <p class="item-desc">Used a shared Siamese discriminator to compute both adversarial loss and semantic feature distance in single-image super-resolution, removing the need for a separate pretrained perceptual network.</p>
+            <p class="item-desc">Trained a single shared Siamese discriminator to judge both visual realism and feature similarity when sharpening photos, removing the need for a separate pretrained perceptual network.</p>
           </article>
           <article class="research-item">
             <div class="research-top">
               <span class="research-venue">2017 · M.S. Thesis · NTHU</span>
               <div class="inline-links">
-                <a href="https://drive.google.com/file/d/1zC_vFjnTs9s74RT2SB_xEcDwKQv6sKQ_/view?usp=sharing" target="_blank" rel="noopener noreferrer" class="accent-link">Thesis PDF ↗</a>
+                <a href="https://ndltd.ncl.edu.tw/handle/8vcecb" target="_blank" rel="noopener noreferrer" class="accent-link">NDLTD ↗</a>
               </div>
             </div>
-            <h3 class="research-title">Pairwise Learning on Image Quality Assessment using Deep Siamese Neural Network</h3>
+            <h3 class="research-title">Pairwise Learning on Image Quality Assessment using Deep Siamese Neural Networks</h3>
             <p class="item-desc">Trained a deep Siamese network on pairwise comparisons for subjective image quality assessment, letting annotators compare two images rather than assign absolute scores.</p>
           </article>
         </div>
@@ -409,7 +426,7 @@
   <!-- Screen-reader live announcement for clipboard copy -->
   <div id="sr-status" class="sr-only" aria-live="polite"></div>
 
-  <script src="js/app.js?v=20261205a"></script>
+  <script src="js/app.js?v=20261206a"></script>
   <script src="js/easter-eggs.js?v=20261130d" defer></script>
 </body>
 </html>
